@@ -10,8 +10,8 @@ import { RequestFormModal, useOpenRequest } from './requestModals'
 const EMPTY = { search: '', domain: '', specialty: '', career_path: '', min_experience: '', available: '' }
 
 function initials(name?: string | null) {
-  if (!name) return '?'
-  return name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+  if (!name || typeof name !== 'string') return '?'
+  return name.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?'
 }
 
 function MentorAvatar({ m, size = 'md' }: { m: DirectoryMentor; size?: 'md' | 'lg' }) {

@@ -45,7 +45,7 @@ function StudentReviewModal({ student, onClose }: { student: PendingStudent | nu
       {student && (
         <>
           <dl className="grid grid-cols-2 gap-3">
-            {[['Roll number', student.iitm_roll_number], ['Level', student.level === 'DEGREE' ? 'Degree' : 'Diploma'], ['CGPA', student.cgpa ?? 'Not given'], ['Status', student.approval_status.toLowerCase()]].map(([k, v]) => (
+            {[['Roll number', student.iitm_roll_number], ['Level', student.level === 'DEGREE' ? 'Degree' : 'Diploma'], ['CGPA', student.cgpa ?? 'Not given'], ['Status', (student.approval_status || '').toLowerCase()]].map(([k, v]) => (
               <div key={k} className="bg-base-200 rounded-xl p-3"><dt className="text-base-content/60 text-xs">{k}</dt><dd className="font-medium">{v}</dd></div>
             ))}
             <div className="bg-base-200 col-span-2 rounded-xl p-3"><dt className="text-base-content/60 text-xs">Courses completed</dt><dd className="font-medium">{student.courses.join(', ')}</dd></div>
@@ -88,10 +88,10 @@ export function StudentApprovalsPage() {
               {(students.data?.results ?? []).map((s) => (
                 <li key={s.id}>
                   <RowButton onClick={() => setReviewing(s)}>
-                    <span className="bg-base-200 font-display grid size-10 shrink-0 place-items-center rounded-xl font-semibold">{(s.name || s.email).slice(0, 1).toUpperCase()}</span>
-                    <span className="min-w-0 flex-1"><span className="block font-medium">{s.name || s.email}</span><span className="text-base-content/60 block truncate text-sm">{s.iitm_roll_number}, {s.level.toLowerCase()}, CGPA {s.cgpa ?? 'not given'}</span></span>
+                    <span className="bg-base-200 font-display grid size-10 shrink-0 place-items-center rounded-xl font-semibold">{(s.name || s.email || '?').slice(0, 1).toUpperCase()}</span>
+                    <span className="min-w-0 flex-1"><span className="block font-medium">{s.name || s.email}</span><span className="text-base-content/60 block truncate text-sm">{s.iitm_roll_number}, {(s.level || '').toLowerCase()}, CGPA {s.cgpa ?? 'not given'}</span></span>
                     <span className="text-base-content/50 hidden text-sm sm:inline">{timeAgo(s.submitted_at)}</span>
-                    <Badge tone={s.approval_status === 'APPROVED' ? 'success' : s.approval_status === 'REJECTED' ? 'error' : 'warning'}>{s.approval_status === 'PENDING' ? 'Review' : s.approval_status.toLowerCase()}</Badge>
+                    <Badge tone={s.approval_status === 'APPROVED' ? 'success' : s.approval_status === 'REJECTED' ? 'error' : 'warning'}>{s.approval_status === 'PENDING' ? 'Review' : (s.approval_status || '').toLowerCase()}</Badge>
                   </RowButton>
                 </li>
               ))}
@@ -259,7 +259,7 @@ function PrioritySection({ r }: { r: RequestDetail }) {
         <div className="mt-2 flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <PriorityBadge priority={p.effective} />
-            {p.overridden && <span className="text-base-content/60 text-xs">Your override. The suggestion was {PRIORITY[p.suggested].label.toLowerCase()}.</span>}
+            {p.overridden && <span className="text-base-content/60 text-xs">Your override. The suggestion was {(PRIORITY[p.suggested]?.label || p.suggested || '').toLowerCase()}.</span>}
             {p.confidence != null && !p.overridden && <span className="text-base-content/60 text-xs">{Math.round(p.confidence * 100)}% confidence</span>}
           </div>
           <p>{p.explanation}.</p>
@@ -337,7 +337,7 @@ export function RequestReviewModal({ requestId, onClose }: { requestId: number |
   const open = r && ['SUBMITTED', 'UNDER_REVIEW', 'WAITING'].includes(r.status)
   return (
     <Modal variant="sheet" wide open={requestId != null} onClose={onClose} title={r ? `${r.student_summary?.name}: ${r.domain}` : 'Request'}
-      subtitle={r && `${r.student_summary?.email}. ${PATHWAY[r.pathway]} pathway, sent ${formatDateTime(r.submitted_at)}.`}>
+      subtitle={r && `${r.student_summary?.email ? `${r.student_summary.email}. ` : ''}${PATHWAY[r.pathway as keyof typeof PATHWAY] || r.pathway || 'Mentoring'} pathway, sent ${formatDateTime(r.submitted_at)}.`}>
       {query.isPending ? <Loading /> : query.isError ? <ErrorAlert error={query.error} /> : r && (
         <>
           <div className="flex flex-wrap items-center gap-2"><StageBadge stage={r.stage} /><span className="text-base-content/70 text-sm">{r.next_action}</span></div>
@@ -357,7 +357,7 @@ export function RequestReviewModal({ requestId, onClose }: { requestId: number |
                 {r.availability_checks.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span><span className="font-medium">{c.mentor_summary?.name}</span><span className="text-base-content/55 ml-2">asked {formatDate(c.sent_at)}</span>{c.reason && <span className="text-base-content/55 block text-xs">“{c.reason}”</span>}</span>
-                    <Badge tone={c.status === 'USED' || c.status === 'CONFIRMED' ? 'success' : c.status === 'PENDING' && !c.is_expired ? 'info' : 'neutral'}>{c.is_expired && c.status === 'PENDING' ? 'Expired' : c.status === 'USED' ? 'Approved' : c.status.toLowerCase()}</Badge>
+                    <Badge tone={c.status === 'USED' || c.status === 'CONFIRMED' ? 'success' : c.status === 'PENDING' && !c.is_expired ? 'info' : 'neutral'}>{c.is_expired && c.status === 'PENDING' ? 'Expired' : c.status === 'USED' ? 'Approved' : (c.status || '').toLowerCase()}</Badge>
                   </li>
                 ))}
               </ul>

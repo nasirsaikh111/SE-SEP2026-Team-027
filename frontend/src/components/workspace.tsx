@@ -27,7 +27,7 @@ export function MentorshipCard({ pair, viewer }: { pair: Mentorship; viewer: 'ST
           {viewer !== 'MENTOR' && pair.mentor_profile && (
             <p className="text-neutral-content/80">{pair.mentor_profile.current_role}{pair.mentor_profile.company && `, ${pair.mentor_profile.company}`}</p>
           )}
-          <p className="text-neutral-content/60 mt-1 text-sm">{pair.request_summary.domain}, {PATHWAY[pair.request_summary.pathway].toLowerCase()} pathway</p>
+          <p className="text-neutral-content/60 mt-1 text-sm">{pair.request_summary?.domain || 'Mentorship'}{pair.request_summary?.pathway ? `, ${(PATHWAY[pair.request_summary.pathway as keyof typeof PATHWAY] || pair.request_summary.pathway).toLowerCase()} pathway` : ''}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${pair.status === 'ACTIVE' ? 'bg-[#4fb3a2] text-[#062019]' : 'bg-white/15 text-white'}`}>
           {pair.status === 'ACTIVE' ? 'Active' : pair.closure_type ? CLOSURE[pair.closure_type] : 'Closed'}
@@ -75,7 +75,7 @@ export function UpcomingMeeting({ meeting }: { meeting: Meeting | null | undefin
       )}
       <div className="min-w-0 flex-1">
         <div className="font-semibold">{meeting.title || 'Mentoring session'}</div>
-        <div className="text-base-content/60 text-sm">{start ? start.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : formatDate(meeting.session_date)}, {meeting.duration_minutes} min, {MEETING_FORMAT[meeting.meeting_format].toLowerCase()}</div>
+        <div className="text-base-content/60 text-sm">{start ? start.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : formatDate(meeting.session_date)}, {meeting.duration_minutes} min{meeting.meeting_format ? `, ${(MEETING_FORMAT[meeting.meeting_format as keyof typeof MEETING_FORMAT] || meeting.meeting_format).toLowerCase()}` : ''}</div>
         <div className="mt-1.5"><MeetingLinks meeting={meeting} /></div>
       </div>
     </div>
@@ -102,7 +102,7 @@ export function MeetingsTable({ meetings, pairId, role, onReschedule }: { meetin
             <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-44 flex-1">
                 <div className="font-medium">{m.start_at ? formatDateTime(m.start_at) : formatDate(m.session_date)}</div>
-                <div className="text-base-content/60 text-sm">{m.title ? `${m.title}, ` : ''}{m.duration_minutes} min, {MEETING_FORMAT[m.meeting_format].toLowerCase()}</div>
+                <div className="text-base-content/60 text-sm">{m.title ? `${m.title}, ` : ''}{m.duration_minutes} min{m.meeting_format ? `, ${(MEETING_FORMAT[m.meeting_format as keyof typeof MEETING_FORMAT] || m.meeting_format).toLowerCase()}` : ''}</div>
               </div>
               <span className="flex gap-1.5">
                 <Badge tone={STATUS_TONE[m.status]}>{STATUS_LABEL[m.status]}</Badge>
@@ -190,7 +190,7 @@ export function ScheduleMeetingModal({ pairId, open, onClose, meeting }: { pairI
         <div className="flex flex-col gap-4">
           <div className="bg-success/10 flex items-center gap-3 rounded-xl p-4">
             <CalendarCheck2 size={22} className="text-success shrink-0" />
-            <div><div className="font-semibold">{formatDateTime(result.start_at)}</div><div className="text-base-content/65 text-sm">{result.duration_minutes} min, {MEETING_FORMAT[result.meeting_format].toLowerCase()}</div></div>
+            <div><div className="font-semibold">{formatDateTime(result.start_at)}</div><div className="text-base-content/65 text-sm">{result.duration_minutes} min{result.meeting_format ? `, ${(MEETING_FORMAT[result.meeting_format as keyof typeof MEETING_FORMAT] || result.meeting_format).toLowerCase()}` : ''}</div></div>
           </div>
           {result.calendar_synced ? <p className="text-sm">The Google Calendar event is {meeting ? 'updated' : 'created'} and your mentee is invited.</p>
             : <p className="text-sm">Saved in Sangam only. Connect Google Calendar from Calendar &amp; Meetings to send calendar invitations.</p>}

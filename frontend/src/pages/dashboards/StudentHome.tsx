@@ -64,7 +64,7 @@ export default function StudentHome({ d }: { d: StudentDashboard }) {
                 {d.recent_requests.map((r) => (
                   <li key={r.id}>
                     <button onClick={() => navigate(`/requests/${r.id}`)} className="row-link -mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-2 px-2 py-2.5 text-left">
-                      <span><span className="font-medium">{r.domain}</span><span className="text-base-content/55 ml-2 text-sm">{PATHWAY[r.pathway].toLowerCase()}, {formatDate(r.submitted_at)}</span></span>
+                      <span><span className="font-medium">{r.domain}</span><span className="text-base-content/55 ml-2 text-sm">{(PATHWAY[r.pathway as keyof typeof PATHWAY] || r.pathway || 'job').toLowerCase()}, {formatDate(r.submitted_at)}</span></span>
                       <StageBadge stage={r.stage} />
                     </button>
                   </li>

@@ -90,7 +90,7 @@ export function RequestDetailModal({ requestId, onClose }: { requestId: number |
   const r = query.data
   return (
     <Modal variant="sheet" wide open={requestId != null} onClose={onClose}
-      title={r ? r.domain : 'Request'} subtitle={r ? `${PATHWAY[r.pathway]} pathway, sent ${formatDate(r.submitted_at)}` : undefined}>
+      title={r ? r.domain : 'Request'} subtitle={r ? `${PATHWAY[r.pathway as keyof typeof PATHWAY] || r.pathway || 'Mentoring'} pathway, sent ${formatDate(r.submitted_at)}` : undefined}>
       {query.isPending ? <Loading /> : query.isError ? <ErrorAlert error={query.error} /> : r && (
         <>
           <div className="flex flex-wrap items-center gap-3">

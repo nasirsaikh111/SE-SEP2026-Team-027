@@ -45,7 +45,7 @@ export function Confluence({ stage, tone = 'light', waiting }: { stage: Stage; t
 
   return (
     <div className={`relative w-full ${ready ? 'confluence-ready' : ''}`} role="img"
-      aria-label={ended ? `Request ${stage.toLowerCase()}` : `Mentorship progress: ${NODES[at].label} reached${current >= 0 ? `, next ${NODES[current].label}` : ''}`}>
+      aria-label={ended ? `Request ${(stage || '').toLowerCase()}` : `Mentorship progress: ${NODES[at]?.label || ''} reached${current >= 0 && NODES[current] ? `, next ${NODES[current].label}` : ''}`}>
       <svg viewBox="0 0 600 140" className="block h-auto w-full overflow-visible" aria-hidden>
         <path d={STUDENT_PATH} fill="none" stroke={bed} strokeWidth="6" strokeLinecap="round" />
         <path d={MENTOR_PATH} fill="none" stroke={bed} strokeWidth="6" strokeLinecap="round" />

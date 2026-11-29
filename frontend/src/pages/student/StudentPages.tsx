@@ -56,7 +56,7 @@ export function MyRequestsPage() {
                       </div>
                       <p className="text-base-content/65 text-sm">{truncate(r.problem_statement, 110)}</p>
                       <div className="text-base-content/55 mt-auto flex flex-wrap gap-x-4 pt-2 text-xs">
-                        <span>{PATHWAY[r.pathway]}</span>
+                        <span>{PATHWAY[r.pathway as keyof typeof PATHWAY] || r.pathway || 'Pathway'}</span>
                         <span>Sent {formatDate(r.submitted_at)}</span>
                         <span>Updated {timeAgo(r.last_status_at)}</span>
                         {r.assigned_mentor && <span className="text-primary font-medium">Mentor: {r.assigned_mentor.name}</span>}

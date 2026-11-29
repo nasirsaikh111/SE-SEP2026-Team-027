@@ -80,7 +80,7 @@ export function AppShell() {
           </button>
           <div className="dropdown dropdown-end">
             <button tabIndex={0} className="btn btn-ghost btn-sm gap-2 rounded-full pr-3 pl-1" aria-label="Account menu">
-              <span className="bg-primary text-primary-content grid size-7 place-items-center rounded-full text-sm font-semibold">{me?.display_name.slice(0, 1).toUpperCase()}</span>
+              <span className="bg-primary text-primary-content grid size-7 place-items-center rounded-full text-sm font-semibold">{(me?.display_name || me?.email || '?').slice(0, 1).toUpperCase()}</span>
               <span className="hidden max-w-40 truncate text-sm font-medium md:inline">{me?.display_name}</span>
             </button>
             <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box border-base-300 z-40 mt-2 w-64 border p-2 shadow-xl">

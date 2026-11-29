@@ -146,7 +146,7 @@ export function ProfilePage() {
   return (
     <>
       <section className="mb-8 flex flex-wrap items-center gap-5">
-        <span className="bg-neutral text-neutral-content font-display grid size-20 place-items-center rounded-3xl text-3xl font-semibold">{me?.display_name.slice(0, 1).toUpperCase()}</span>
+        <span className="bg-neutral text-neutral-content font-display grid size-20 place-items-center rounded-3xl text-3xl font-semibold">{(me?.display_name || me?.email || '?').slice(0, 1).toUpperCase()}</span>
         <div>
           <h1 className="text-title sm:text-display font-semibold">{me?.display_name}</h1>
           <p className="text-base-content/65">{me?.email}</p>

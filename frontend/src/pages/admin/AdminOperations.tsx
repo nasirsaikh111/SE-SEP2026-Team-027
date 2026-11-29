@@ -62,11 +62,11 @@ export function MatchingPage() {
                 <RowButton onClick={() => tab === 'confirmed' ? setApproving(c) : undefined} className={tab === 'confirmed' ? '' : 'cursor-default hover:bg-transparent'}>
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{c.mentor_summary?.name}<span className="text-base-content/50 font-normal"> for request #{c.request}</span></span>
-                    <span className="text-base-content/60 block text-sm">{c.request_summary.domain}, {PATHWAY[c.request_summary.pathway].toLowerCase()}{c.mentor_summary?.is_student_preference && ', the student\'s choice'}</span>
+                    <span className="text-base-content/60 block text-sm">{c.request_summary?.domain}, {(PATHWAY[c.request_summary?.pathway as keyof typeof PATHWAY] || c.request_summary?.pathway || '').toLowerCase()}{c.mentor_summary?.is_student_preference && ', the student\'s choice'}</span>
                   </span>
                   {tab === 'confirmed' && <span className="btn btn-primary btn-sm">Review</span>}
                   {tab === 'pending' && <span className="text-base-content/55 text-sm">asked {timeAgo(c.sent_at)}, due {formatDate(c.expires_at)}</span>}
-                  {tab === 'history' && <Badge tone={c.status === 'USED' ? 'success' : 'neutral'}>{c.status === 'USED' ? 'Approved' : c.status.toLowerCase()}</Badge>}
+                  {tab === 'history' && <Badge tone={c.status === 'USED' ? 'success' : 'neutral'}>{c.status === 'USED' ? 'Approved' : (c.status || '').toLowerCase()}</Badge>}
                 </RowButton>
               </li>
             ))}
@@ -286,7 +286,7 @@ export function AuditLogPage() {
       <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing ? humanize(viewing.action) : ''} subtitle={viewing && formatDateTime(viewing.at)}>
         {viewing && (
           <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-            <dt className="text-base-content/60">Who</dt><dd>{viewing.actor_email ?? 'System'} ({viewing.actor_role.toLowerCase()})</dd>
+            <dt className="text-base-content/60">Who</dt><dd>{viewing.actor_email ?? 'System'} ({(viewing.actor_role || '').toLowerCase()})</dd>
             <dt className="text-base-content/60">Record</dt><dd>{viewing.entity_type} #{viewing.entity_id}</dd>
             <dt className="text-base-content/60">Event code</dt><dd><code>{viewing.action}</code></dd>
             <dt className="text-base-content/60">Details</dt><dd>{Object.keys(viewing.details).length ? <pre className="bg-base-200 overflow-x-auto rounded-lg p-2 text-xs">{JSON.stringify(viewing.details, null, 2)}</pre> : 'None'}</dd>

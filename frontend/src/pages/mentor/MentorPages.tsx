@@ -30,7 +30,7 @@ export function AvailabilityReviewModal({ check, onClose }: { check: Availabilit
   }
   return (
     <Modal open={!!check} onClose={close} size="lg" title={check ? `Can you mentor someone in ${check.request_summary.domain}?` : ''}
-      subtitle={check && `${PATHWAY[check.request_summary.pathway]} pathway. Please answer within ${daysLeft(check.expires_at)} day${daysLeft(check.expires_at) === 1 ? '' : 's'}.`}
+      subtitle={check && `${PATHWAY[check.request_summary?.pathway as keyof typeof PATHWAY] || check.request_summary?.pathway || 'Mentoring'} pathway. Please answer within ${daysLeft(check.expires_at)} day${daysLeft(check.expires_at) === 1 ? '' : 's'}.`}
       actions={check && (declining ? (
         <><button className="btn btn-ghost btn-sm" onClick={() => setDeclining(false)}>Back</button>
           <button className="btn btn-error btn-sm" disabled={respond.isPending} onClick={() => answer('DECLINED')}>Decline</button></>
@@ -258,7 +258,7 @@ export function CalendarMeetingsPage() {
           ) : pair ? (
             <MeetingsTable meetings={mine} pairId={pair.id} role="MENTOR" onReschedule={(m) => setScheduling({ open: true, meeting: m })} />
           ) : (
-            <ul className="rows">{mine.map((m) => <li key={m.id} className="py-3 text-sm">{formatDateTime(m.start_at ?? m.session_date)}<span className="text-base-content/55 ml-2">{m.status.toLowerCase()}</span></li>)}</ul>
+            <ul className="rows">{mine.map((m) => <li key={m.id} className="py-3 text-sm">{formatDateTime(m.start_at ?? m.session_date)}<span className="text-base-content/55 ml-2">{(m.status || '').toLowerCase()}</span></li>)}</ul>
           )}
         </Card>
       </div>
