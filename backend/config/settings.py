@@ -108,16 +108,23 @@ if IS_SERVERLESS:
 else:
     DB_FILE = BASE_DIR / "db.sqlite3"
 
-USE_SUPABASE = os.environ.get('USE_SUPABASE', '0') == '1' and not TESTING and not IS_SERVERLESS
-if USE_SUPABASE:
+USE_SUPABASE = os.environ.get('USE_SUPABASE', '0') == '1' and not TESTING
+
+pg_host = os.environ.get('POSTGRES_HOST')
+pg_user = os.environ.get('POSTGRES_USER')
+pg_password = os.environ.get('POSTGRES_PASSWORD', '')
+pg_db = os.environ.get('POSTGRES_DB', 'postgres')
+pg_port = os.environ.get('POSTGRES_PORT', '5432')
+
+if USE_SUPABASE and pg_host and pg_user:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": "postgres",
-            "USER": "postgres.timourvtnflcufzbpzbh",
-            "PASSWORD": "SE-SEP2026-Team-027",
-            "HOST": "aws-0-eu-north-1.pooler.supabase.com",
-            "PORT": "5432",
+            "NAME": pg_db,
+            "USER": pg_user,
+            "PASSWORD": pg_password,
+            "HOST": pg_host,
+            "PORT": pg_port,
             "OPTIONS": {
                 "sslmode": "require",
                 "connect_timeout": 15,
