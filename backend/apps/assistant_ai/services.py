@@ -260,47 +260,43 @@ FALLBACK_HELP = ('I can help with Sangam registration, requests, matching, meeti
                  'For anything requiring a verified decision or personal advice, contact the IIC.')
 
 
-def retrieve_articles(message, role):
+def published_articles(role):
+    """Every published help article this role may see. The bank is small, so Gemini reads all of it."""
     from .models import KnowledgeArticle
-    qs = list(KnowledgeArticle.objects.filter(is_published=True, audience__in=['ALL', role]).order_by('id'))
-    docs = [{'title': a.title, 'content': a.content, 'obj': a} for a in qs]
-    return [d['obj'] for d, _ in retrieval.top_articles(message, docs, k=3)]
+    return list(KnowledgeArticle.objects.filter(is_published=True, audience__in=['ALL', role]).order_by('id'))
 
 
-# Refuse decision requests first, then answer only from published articles
 OUT_OF_SCOPE = ('I can only help with questions about using Sangam: registration, mentoring requests, matching, meetings, '
                 'goals, feedback and privacy. For career or study advice, request a mentor through Sangam.')
-OOS_TOKEN = 'OUT_OF_SCOPE'
+UNAVAILABLE = 'Ask Sangam is unavailable right now. Please try again in a minute, or contact the IIC.'
+OOS_TOKEN = retrieval.OOS_TOKEN
 
 
+# Guardrails first, then Gemini answers from the whole (small) knowledge bank
 def chat_answer(message, role):
-    """Returns (answer, sources, llm_used, scope) where scope is answered | refused_decision | out_of_scope | no_article."""
+    """Returns (answer, sources, llm_used, scope); scope is answered | refused_decision | out_of_scope | no_article | unavailable."""
     # Guardrail 1: never approve, assign or pair anyone
     if retrieval.is_decision_request(message):
         return REFUSAL, [], False, 'refused_decision'
-    # Guardrail 2: decline anything that is not about the Sangam app, before retrieval or any model call
+    # Guardrail 2: decline anything that is not about the Sangam app, before any model call
     if retrieval.is_out_of_domain(message):
         return OUT_OF_SCOPE, [], False, 'out_of_scope'
-    articles = retrieve_articles(message, role)
+    articles = published_articles(role)
     if not articles:
         return FALLBACK_HELP, [], False, 'no_article'
-    context = '\n'.join(f'{a.title}: {a.content[:1200]}' for a in articles)
-    # Guardrail 3: the model is told to answer only Sangam questions, and to reply with a fixed token otherwise
-    system = ('You are the Sangam helpdesk for the IITM BS Degree mentoring platform. Answer ONLY questions about using the Sangam app, '
-              'and only from the approved knowledge below. If the question is not about Sangam, or the knowledge does not cover it, '
-              f'reply with exactly {OOS_TOKEN} and nothing else. '
-              'Never claim to approve mentors, students, or matches; refuse such requests and point to IIC. Do not invent policy. '
-              'Do not give general career, coding or study advice. Do not ask for passwords or personal IDs. Keep answers concise.'
-              '\nApproved knowledge:\n' + context)
+    by_id = {a.pk: a for a in articles}
+    # Guardrail 3: Gemini answers only from the bank and replies with a fixed token otherwise
+    system = retrieval.system_prompt([{'id': a.pk, 'title': a.title, 'content': a.content} for a in articles])
     clean, _ = strip_pii(message[:1000])
-    answer = llm.generate(clean, system=system)
+    reply = llm.generate_gemini(clean, system=system)
+    if not reply:
+        return UNAVAILABLE, [], False, 'unavailable'
     # Guardrail 4: re-check the model's reply
-    if answer and OOS_TOKEN in answer:
+    if OOS_TOKEN in reply:
         return OUT_OF_SCOPE, [], True, 'out_of_scope'
-    used = bool(answer)
-    if not answer:
-        answer = 'Relevant guidance:\n' + '\n'.join(f'- {a.title}: {a.content[:220]}' for a in articles)
-    return answer, [{'id': a.pk, 'title': a.title} for a in articles], used, 'answered'
+    answer, ids = retrieval.parse_reply(reply)
+    sources = [{'id': i, 'title': by_id[i].title} for i in ids if i in by_id]
+    return answer, sources, True, 'answered'
 
 
 def health():

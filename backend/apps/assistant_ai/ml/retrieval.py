@@ -1,7 +1,6 @@
-"""Ask Sangam retrieval (BM25 over published articles) and refusal detection."""
-import math
+"""Ask Sangam guardrails: refusal and domain checks that run before the Gemini call."""
+import json
 import re
-from collections import Counter
 
 from .text import tokens
 
@@ -44,36 +43,31 @@ def is_out_of_domain(message):
     return not strong
 
 
-# Classic keyword ranking that rewards rare, specific words
-class BM25:
-    def __init__(self, docs, k1=1.4, b=0.75):
-        self.docs = [tokens(d) for d in docs]
-        self.k1, self.b = k1, b
-        self.avg = sum(map(len, self.docs)) / max(1, len(self.docs))
-        df = Counter(w for d in self.docs for w in set(d))
-        n = len(self.docs)
-        self.idf = {w: math.log(1 + (n - c + 0.5) / (c + 0.5)) for w, c in df.items()}
-        self.tf = [Counter(d) for d in self.docs]
-
-    def scores(self, query):
-        q = tokens(query)
-        out = []
-        for d, tf in zip(self.docs, self.tf):
-            s = 0.0
-            for w in q:
-                if w in tf:
-                    f = tf[w]
-                    s += self.idf[w] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * len(d) / self.avg))
-            out.append(s)
-        return out
+# ------------------------------------------------------------------ Gemini prompt for Ask Sangam
+OOS_TOKEN = 'OUT_OF_SCOPE'
 
 
-# Best matching help articles; titles are repeated so they count twice
-def top_articles(query, articles, k=3, min_score=1.0):
-    """articles: list of dicts with title/content. Title is weighted double."""
-    if not articles:
-        return []
-    bm = BM25([f"{a['title']} {a['title']} {a['content']}" for a in articles])
-    sc = bm.scores(query)
-    order = sorted(range(len(articles)), key=lambda i: (-sc[i], i))
-    return [(articles[i], round(sc[i], 3)) for i in order[:k] if sc[i] >= min_score]
+# The knowledge bank is small, so every published article goes into the prompt
+def system_prompt(articles):
+    """articles: list of dicts with id/title/content."""
+    context = '\n'.join(f"[{a['id']}] {a['title']}: {a['content'][:1200]}" for a in articles)
+    return ('You are the Sangam helpdesk for the IITM BS Degree mentoring platform. Answer ONLY questions about using the Sangam app, '
+            'and only from the approved knowledge below. If the question is not about Sangam, or the knowledge does not cover it, '
+            f'reply with exactly {OOS_TOKEN} and nothing else. '
+            'Never claim to approve mentors, students, or matches; refuse such requests and point to IIC. Do not invent policy. '
+            'Do not give general career, coding or study advice. Do not ask for passwords or personal IDs. Keep answers concise. '
+            'Reply as JSON: {"answer": "<text>", "sources": [<ids of the articles you used>]}.'
+            '\nApproved knowledge:\n' + context)
+
+
+# Gemini replies with JSON; fall back to the raw text when it is not valid JSON
+def parse_reply(text):
+    """Returns (answer, source_ids)."""
+    t = (text or '').strip()
+    if t.startswith('```'):
+        t = t.strip('`').split('\n', 1)[-1].rsplit('```', 1)[0]
+    try:
+        d = json.loads(t)
+        return str(d.get('answer', '')).strip(), [int(x) for x in d.get('sources', []) if str(x).isdigit()]
+    except (ValueError, AttributeError, TypeError):
+        return (text or '').strip(), []

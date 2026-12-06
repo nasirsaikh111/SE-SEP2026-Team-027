@@ -1,6 +1,7 @@
 """The ONLY module that talks to an LLM (Gemini or local Ollama). Chosen by settings.AI_PROVIDER.
 
 - generate(prompt) -> str | None        (None => caller uses its rule-based fallback)
+- generate_gemini(prompt) -> str | None (Gemini only; used by Ask Sangam)
 - generate_detailed(prompt) -> LLMResult (adds provider + error kind: timeout / unavailable / error)
 - embed(texts) -> list[list[float]] | None   (Gemini embeddings, optional)
 
@@ -138,8 +139,8 @@ def _ollama_generate(prompt, system=None, timeout=15):
 
 # ------------------------------------------------------------------ public API
 # Returns text plus why it failed, so callers can pick the right fallback
-def generate_detailed(prompt, system=None, timeout=None, retries=1):
-    prov = provider()
+def generate_detailed(prompt, system=None, timeout=None, retries=1, prov=None):
+    prov = prov or provider()
     if prov not in ('gemini', 'ollama'):
         return LLMResult(None, prov, 'unavailable')
     if prov == 'gemini' and not _keys():
@@ -168,6 +169,11 @@ def generate_detailed(prompt, system=None, timeout=None, retries=1):
 
 def generate(prompt, system=None, timeout=None):
     return generate_detailed(prompt, system, timeout).text
+
+
+# Ask Sangam always uses Gemini, whatever AI_PROVIDER says for the other features
+def generate_gemini(prompt, system=None, timeout=None):
+    return generate_detailed(prompt, system, timeout, prov='gemini').text
 
 
 def embed(texts):

@@ -2941,7 +2941,7 @@ paths:
       - Sprint 1 - Assistant
       summary: Ask Sangam helpdesk (messages are never stored)
       description: |-
-        Any logged-in user. BM25 retrieval over published KnowledgeArticles for the user's audience; the LLM (if configured)
+        Any logged-in user. Gemini reads every published KnowledgeArticle for the user's audience and
         answers only from those articles. Requests to approve / assign / pair are refused before any model call, and questions that are
         not about the Sangam app (weather, homework, general career advice) are declined by a domain guardrail (scope: out_of_scope).
         Available to students, mentors and IIC admins.

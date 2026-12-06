@@ -345,7 +345,7 @@ class ChatApiTests(AIApiBase):
 
 
 def _make_kb():
-    """A few published articles, so BM25 has realistic word statistics."""
+    """A few published articles for Gemini to read."""
     from apps.assistant_ai.models import KnowledgeArticle
     for t, c in [('Logging meetings', 'Either participant logs a meeting with date, duration and status.'),
                  ('Setting shared goals', 'Each mentorship can have up to three shared goals.'),
@@ -367,15 +367,33 @@ class AskSangamGuardrailTests(AIApiBase):
     def test_every_role_can_ask_sangam_questions(self):
         from apps.assistant_ai.models import KnowledgeArticle
         _make_kb()
-        for u in (self.student, self.mentors['nlp'], self.iic):
-            self.client.force_authenticate(u)
-            r = self.client.post('/api/v1/assistant/chat/', {'message': 'How do I log a meeting?'}, format='json')
-            self.assertEqual(r.data['scope'], 'answered', u.role)
+        reply = '{"answer": "Either participant logs it.", "sources": []}'
+        with mock.patch.object(llm, 'generate_gemini', return_value=reply):
+            for u in (self.student, self.mentors['nlp'], self.iic):
+                self.client.force_authenticate(u)
+                r = self.client.post('/api/v1/assistant/chat/', {'message': 'How do I log a meeting?'}, format='json')
+                self.assertEqual(r.data['scope'], 'answered', u.role)
+
+    def test_answer_cites_articles_gemini_used(self):
+        from apps.assistant_ai.models import KnowledgeArticle
+        _make_kb()
+        art = KnowledgeArticle.objects.get(title='Logging meetings')
+        reply = '```json\n{"answer": "Either participant logs it.", "sources": [%d]}\n```' % art.pk
+        with mock.patch.object(llm, 'generate_gemini', return_value=reply):
+            answer, sources, used, scope = services.chat_answer('How do I log a meeting?', 'STUDENT')
+        self.assertEqual((answer, scope, used), ('Either participant logs it.', 'answered', True))
+        self.assertEqual(sources, [{'id': art.pk, 'title': 'Logging meetings'}])
+
+    def test_gemini_down_returns_unavailable(self):
+        _make_kb()
+        with mock.patch.object(llm, 'generate_gemini', return_value=None):
+            _, _, used, scope = services.chat_answer('How do I log a meeting?', 'STUDENT')
+        self.assertEqual((used, scope), (False, 'unavailable'))
 
     def test_model_reply_token_is_rechecked(self):
         from apps.assistant_ai.models import KnowledgeArticle
         _make_kb()
-        with mock.patch.object(llm, 'generate', return_value='OUT_OF_SCOPE'):
+        with mock.patch.object(llm, 'generate_gemini', return_value='OUT_OF_SCOPE'):
             _, _, _, scope = services.chat_answer('How do I log a meeting?', 'STUDENT')
         self.assertEqual(scope, 'out_of_scope')
 

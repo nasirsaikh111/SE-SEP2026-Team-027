@@ -32,6 +32,8 @@ class MiniLMEmbedder:
 
     def __init__(self, model_name='sentence-transformers/all-MiniLM-L6-v2', timeout=10.0):
         self.model_name, self.timeout = model_name, timeout
+        # Name follows the model so vectors from different models never share a cache entry
+        self.name = model_name.split('/')[-1]
         self._model, self._lock, self._failed = None, threading.Lock(), False
         self._pool = ThreadPoolExecutor(max_workers=1)
 

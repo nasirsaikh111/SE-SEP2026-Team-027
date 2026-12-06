@@ -15,7 +15,7 @@ backend/
       priority.py    request priority points rubric
       dropoff.py     KAN-58 drop-off features + weighted risk score
       summary.py     KAN-57 prompt, JSON validation, extractive fallback
-      retrieval.py   BM25 for Ask Sangam + refusal guard
+      retrieval.py   Ask Sangam guardrails + Gemini prompt
       evaluation.py  P@k, MRR, nDCG
     llm.py         the ONLY module that calls Gemini / Ollama (key + model rotation, timeouts, PII re-strip)
     services.py    Django glue: filters, audit rows, assessments, insights
