@@ -1,0 +1,6 @@
+Feature,Model,Held-out result
+Mentor Match,Hybrid: all-MiniLM-L6-v2 + rules,"P@5 0.55, MRR 0.82"
+Request priority,Points rubric,accuracy 0.76
+Drop-off risk,"Weighted score, fitted weights","F1 0.96, AUC 0.95"
+Session summary,Gemini + extractive fallback,"PII leak 0.00, action recall 1.00"
+Ask Sangam,Gemini over full help bank + guardrails,"refusal 0.98, off-topic 1.00"
