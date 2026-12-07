@@ -1,0 +1,152 @@
+[
+  {
+    "local_id": "D2-01",
+    "original_id": "TC-26",
+    "name": "test_invited_mentor_activates_and_logs_in",
+    "title": "Activate an invited mentor",
+    "inputs": "Admin sends invitation; anonymous POST auth/mentor/activate/ with emailed uid/token and a strong password; log in.",
+    "expected": "Invitation HTTP 200 without token disclosure; activation HTTP 200/activated=true; stored password verifies; login HTTP 200 with access token.",
+    "actual": "Verified by completed assertions: Invitation HTTP 200 without token disclosure; activation HTTP 200/activated=true; stored password verifies; login HTTP 200 with access token.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-02",
+    "original_id": "TC-27",
+    "name": "test_activation_rejects_tampered_token",
+    "title": "Reject a tampered activation token",
+    "inputs": "POST auth/mentor/activate/ with valid invitation uid, modified token and strong password.",
+    "expected": "HTTP 400; mentor password remains unusable.",
+    "actual": "Verified by completed assertions: HTTP 400; mentor password remains unusable.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-03",
+    "original_id": "TC-28",
+    "name": "test_activation_token_cannot_be_replayed",
+    "title": "Prevent activation token replay",
+    "inputs": "Activate once with a valid invitation; reuse the same uid/token with a different strong password.",
+    "expected": "First HTTP 200; replay HTTP 400; original password still verifies and replacement does not.",
+    "actual": "Verified by completed assertions: First HTTP 200; replay HTTP 400; original password still verifies and replacement does not.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-04",
+    "original_id": "TC-29",
+    "name": "test_verified_mentor_toggles_availability",
+    "title": "Toggle mentor availability",
+    "inputs": "Verified mentor PATCH mentor/availability/ with false then true.",
+    "expected": "Both HTTP 200; response and database is_available match each requested boolean.",
+    "actual": "Verified by completed assertions: Both HTTP 200; response and database is_available match each requested boolean.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-05",
+    "original_id": "TC-30",
+    "name": "test_availability_requires_json_boolean",
+    "title": "Reject nonboolean availability",
+    "inputs": "Verified mentor PATCH mentor/availability/ with string false, integer 0, null, and missing value.",
+    "expected": "All four HTTP 400; availability remains true.",
+    "actual": "Verified by completed assertions: All four HTTP 400; availability remains true.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-06",
+    "original_id": "TC-31",
+    "name": "test_unverified_mentor_cannot_change_availability",
+    "title": "Deny unverified mentor availability changes",
+    "inputs": "Mark mentor unverified; PATCH mentor/availability/ with false.",
+    "expected": "HTTP 403; stored availability remains true.",
+    "actual": "Verified by completed assertions: HTTP 403; stored availability remains true.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-07",
+    "original_id": "TC-32",
+    "name": "test_mentor_updates_professional_profile",
+    "title": "Update own professional profile",
+    "inputs": "Mentor PATCH mentor/profile/ with company, bio and skills; GET mentor/profile/.",
+    "expected": "Both HTTP 200; all three fields persisted and returned; profile belongs to current mentor.",
+    "actual": "Verified by completed assertions: Both HTTP 200; all three fields persisted and returned; profile belongs to current mentor.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-08",
+    "original_id": "TC-33",
+    "name": "test_mentor_cannot_edit_administrative_fields",
+    "title": "Protect mentor administrative fields",
+    "inputs": "Unverified mentor PATCH mentor/profile/ attempting to change verification, discoverability and alumni roll number.",
+    "expected": "HTTP 200 with unsupported fields ignored; verification stays false, discoverability true, alumni roll number unchanged.",
+    "actual": "Verified by completed assertions: HTTP 200 with unsupported fields ignored; verification stays false, discoverability true, alumni roll number unchanged.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-09",
+    "original_id": "TC-34",
+    "name": "test_mentor_experience_outside_bounds_is_rejected",
+    "title": "Validate mentor experience bounds",
+    "inputs": "Mentor PATCH mentor/profile/ with experience_years -1 and 81.",
+    "expected": "Both HTTP 400 with experience_years error; original experience unchanged.",
+    "actual": "Verified by completed assertions: Both HTTP 400 with experience_years error; original experience unchanged.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-10",
+    "original_id": "TC-35",
+    "name": "test_admin_can_hide_mentor_from_directory",
+    "title": "Admin hides a mentor from discovery",
+    "inputs": "Admin PATCH admin/mentors/{id}/ with is_discoverable=false; approved student lists mentors.",
+    "expected": "Update HTTP 200 and false persisted; directory HTTP 200 with zero results.",
+    "actual": "Verified by completed assertions: Update HTTP 200 and false persisted; directory HTTP 200 with zero results.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-11",
+    "original_id": "TC-36",
+    "name": "test_pending_student_cannot_browse_directory",
+    "title": "Restrict pending students from the directory",
+    "inputs": "Set student PENDING; GET mentors/, mentors/facets/, and mentors/{id}/.",
+    "expected": "All three requests return HTTP 403.",
+    "actual": "Verified by completed assertions: All three requests return HTTP 403.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-12",
+    "original_id": "TC-37",
+    "name": "test_directory_excludes_ineligible_mentors",
+    "title": "Exclude ineligible mentors from discovery",
+    "inputs": "Separately set mentor unverified, undiscoverable, inactive, or role STUDENT; approved student lists directory and opens detail.",
+    "expected": "Each list HTTP 200/count 0; each detail HTTP 404.",
+    "actual": "Verified by completed assertions: Each list HTTP 200/count 0; each detail HTTP 404.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-13",
+    "original_id": "TC-38",
+    "name": "test_directory_combines_search_and_filters",
+    "title": "Combine mentor directory filters",
+    "inputs": "Approved student searches Python with domain=software, specialty=back, career_path=engineer and available=true; then requests available=false.",
+    "expected": "First HTTP 200/count 1 with fixture mentor ID; second HTTP 200/count 0.",
+    "actual": "Verified by completed assertions: First HTTP 200/count 1 with fixture mentor ID; second HTTP 200/count 0.",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-14",
+    "original_id": "TC-39",
+    "name": "test_directory_facets_trim_and_deduplicate_skills",
+    "title": "Normalize directory facets",
+    "inputs": "Set skills to Python, padded SQL, duplicate Python and blank; GET mentors/facets/ as approved student.",
+    "expected": "HTTP 200; exact facets Software, Backend, Engineering and deduplicated trimmed skills [Python, SQL].",
+    "actual": "Verified by completed assertions: HTTP 200; exact facets Software, Backend, Engineering and deduplicated trimmed skills [Python, SQL].",
+    "result": "PASS"
+  },
+  {
+    "local_id": "D2-15",
+    "original_id": "TC-40",
+    "name": "test_directory_detail_omits_private_fields",
+    "title": "Return public mentor detail without private fields",
+    "inputs": "Approved student GET mentors/{id}/ for an eligible available mentor.",
+    "expected": "HTTP 200; matching user ID; availability/capacity/accepting_requests true and label Available; email, password and alumni roll number omitted.",
+    "actual": "Verified by completed assertions: HTTP 200; matching user ID; availability/capacity/accepting_requests true and label Available; email, password and alumni roll number omitted.",
+    "result": "PASS"
+  }
+]

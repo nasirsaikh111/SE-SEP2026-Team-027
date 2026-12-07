@@ -1,0 +1,8 @@
+-r ../../requirements.txt
+pytest>=7
+pytest-django>=4
+reportlab>=4
+pypdf>=5
+PyMuPDF>=1.24
+Pillow>=10
+Pygments>=2.17
