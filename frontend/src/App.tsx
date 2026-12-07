@@ -1,9 +1,10 @@
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { RequireAuth, RequireRole } from './auth/AuthContext'
 import { AppShell } from './layout/AppShell'
 import { Loading } from './components/ui'
 import { LoginPage, MentorActivatePage, RegisterPage } from './pages/auth/AuthPages'
+import LandingPage from './pages/Landing'
 import DashboardPage from './pages/Dashboard'
 import { AssistantPage, NotFoundPage, NotificationsPage, ProfilePage } from './pages/SharedPages'
 import type { Role } from './lib/types'
@@ -67,11 +68,11 @@ export default function App() {
     <ErrorBoundary>
       <Suspense fallback={<Loading />}>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/mentor/activate" element={<MentorActivatePage />} />
           <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-            <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/assistant" element={<AssistantPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

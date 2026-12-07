@@ -3,6 +3,9 @@ from . import views_api as v
 from . import views_dashboard
 
 urlpatterns = [
+    # Public Landing Stats (aggregate only, no PII)
+    path('public/stats/', v.public_stats),
+
     # Dashboard
     path('dashboard/', views_dashboard.dashboard),
 
@@ -11,7 +14,9 @@ urlpatterns = [
     path('requests/<int:pk>/', v.request_detail),
     path('requests/<int:pk>/withdraw/', v.withdraw_request),
     path('requests/<int:pk>/transition/', v.transition),
+    path('admin/requests/<int:pk>/transition/', v.transition),
     path('requests/<int:pk>/assess/', v.assess),
+    path('admin/requests/<int:pk>/assess/', v.assess),
     path('admin/requests/<int:pk>/suggestions/', v.suggestions),
     path('admin/requests/<int:pk>/availability/', v.check_availability),
 

@@ -13,7 +13,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle: str
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <aside className="bg-neutral text-neutral-content relative hidden flex-col justify-between overflow-hidden p-12 lg:flex">
-        <Brand light />
+        <Link to="/" className="self-start"><Brand light /></Link>
         <div className="max-w-lg">
           <h2 className="font-display text-[2.75rem] leading-[1.05] font-semibold tracking-tight text-white">Where your question meets someone who has lived the answer.</h2>
           <p className="text-neutral-content/70 mt-4 text-lg">IITM BS students and verified alumni, brought together by IIC.</p>
@@ -23,7 +23,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle: str
       </aside>
       <main className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden"><Brand /></div>
+          <div className="mb-8 lg:hidden"><Link to="/" className="inline-block"><Brand /></Link></div>
           <h1 className="text-title font-semibold">{title}</h1>
           <p className="text-base-content/65 mt-1 mb-6">{subtitle}</p>
           {children}
@@ -54,44 +54,20 @@ export function LoginPage() {
       setError(errorMessage(err, 'Sign-in failed.'))
     }
   })
-  const handleQuickLogin = async (email: string, roleRoute = '/dashboard') => {
-    setError('')
-    try {
-      await login(email, 'SangamDemo!2026')
-      navigate(roleRoute, { replace: true })
-    } catch (err) {
-      setError(errorMessage(err, 'Quick sign-in failed.'))
-    }
-  }
 
   return (
     <AuthFrame title="Sign in" subtitle="Students, alumni mentors and IIC staff all sign in here.">
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <FormError message={error} />
-        <Field label="Email"><input type="email" autoComplete="email" className="input input-lg w-full" {...register('email', { required: true })} /></Field>
+        <Field label="Email"><input type="email" autoComplete="email" className="input input-lg w-full" placeholder="name@ds.study.iitm.ac.in" {...register('email', { required: true })} /></Field>
         <Field label="Password"><input type="password" autoComplete="current-password" className="input input-lg w-full" {...register('password', { required: true })} /></Field>
         <button className="btn btn-primary btn-lg mt-2" disabled={isSubmitting}>{isSubmitting && <span className="loading loading-spinner loading-sm" />}Sign in</button>
       </form>
 
-      <div className="mt-6 border-t border-base-200 pt-4">
-        <p className="text-base-content/60 mb-2 text-xs font-semibold uppercase tracking-wider">Demo Quick Access</p>
-        <div className="flex flex-col gap-2">
-          <button type="button" className="btn btn-outline btn-sm justify-between" onClick={() => handleQuickLogin('hemant@ds.study.iitm.ac.in')}>
-            <span>Student (Hemant)</span>
-            <span className="badge badge-sm badge-info">STUDENT</span>
-          </button>
-          <button type="button" className="btn btn-outline btn-sm justify-between" onClick={() => handleQuickLogin('iic.admin@iitm.ac.in', '/admin/students')}>
-            <span>IIC Staff (Admin)</span>
-            <span className="badge badge-sm badge-success">ADMIN</span>
-          </button>
-          <button type="button" className="btn btn-outline btn-sm justify-between" onClick={() => handleQuickLogin('arjun.k@alumni.example.org', '/mentor/workspace')}>
-            <span>Alumni Mentor (Arjun)</span>
-            <span className="badge badge-sm badge-warning">MENTOR</span>
-          </button>
-        </div>
+      <div className="mt-6 flex flex-col gap-2 text-sm text-base-content/65">
+        <p>New IITM student? <Link to="/register" className="link link-primary font-medium">Create an account</Link></p>
+        <p><Link to="/" className="link link-hover text-xs text-base-content/55">← Back to Sangam home</Link></p>
       </div>
-
-      <p className="text-base-content/65 mt-6 text-sm">New IITM student? <Link to="/register" className="link link-primary font-medium">Create an account</Link></p>
     </AuthFrame>
   )
 }

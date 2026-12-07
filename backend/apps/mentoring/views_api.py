@@ -7,15 +7,16 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from apps.accounts.permissions import iic
-from apps.accounts.models import MentorProfile
+from apps.accounts.models import MentorProfile, StudentProfile
 from apps.assistant_ai.models import MatchSuggestionAudit
 from .models import MentoringRequest, AvailabilityCheck, Mentorship, Goal, Meeting, Feedback, Outcome, Notification, AuditLog, Alert
 from .serializers import RequestSerializer, AvailabilitySerializer, PairSerializer, GoalSerializer, MeetingSerializer, FeedbackSerializer, OutcomeSerializer, NotificationSerializer
 from .services import send_availability, respond_availability, approve_match, close_mentorship, log, inform
+from .workflow import OPEN_STATUSES
 
 
 def require_iic(u):
@@ -104,8 +105,11 @@ def check_availability(request,pk):
 def availability_inbox(request):
     if request.user.role != 'MENTOR' and not iic(request.user):raise PermissionDenied('Mentors only.')
     qs=AvailabilityCheck.objects.select_related('request', 'mentor__mentor_profile').all() if iic(request.user) else AvailabilityCheck.objects.select_related('request', 'mentor__mentor_profile').filter(mentor=request.user)
-    if request.query_params.get('status'):
-        qs = qs.filter(status=request.query_params['status'].upper())
+    raw_status = request.query_params.get('status')
+    if raw_status:
+        statuses = [s.strip().upper() for s in raw_status.split(',') if s.strip()]
+        if statuses:
+            qs = qs.filter(status__in=statuses)
     data = AvailabilitySerializer(qs.order_by('-sent_at')[:100], many=True, context={'request': request}).data
     return Response({'count': len(data), 'next': None, 'previous': None, 'results': data})
 
@@ -129,8 +133,11 @@ def approve(request,pk):
 def mentorships(request):
     u=request.user
     qs=pair_queryset().all() if iic(u) else pair_queryset().filter(Q(student=u)|Q(mentor=u))
-    if request.query_params.get('status'):
-        qs = qs.filter(status=request.query_params['status'].upper())
+    raw_status = request.query_params.get('status')
+    if raw_status:
+        statuses = [s.strip().upper() for s in raw_status.split(',') if s.strip()]
+        if statuses:
+            qs = qs.filter(status__in=statuses)
     data = PairSerializer(qs.order_by('-started_at')[:200], many=True, context={'request': request}).data
     return Response({'count': len(data), 'next': None, 'previous': None, 'results': data})
 
@@ -235,8 +242,26 @@ def insights(request):
 @permission_classes([IsAuthenticated])
 def alerts(request):
     require_iic(request.user)
-    return Response([{'id':a.pk,'mentorship_id':a.mentorship_id,'kind':a.kind,'period_start':str(a.period_start)}
-                     for a in Alert.objects.filter(resolved_at__isnull=True).order_by('-created_at')[:100]])
+    include_resolved = str(request.query_params.get('include_resolved', '')).lower() in ('1', 'true', 'yes')
+    qs = Alert.objects.select_related('mentorship__student', 'mentorship__mentor').all()
+    if not include_resolved:
+        qs = qs.filter(resolved_at__isnull=True)
+    rows = []
+    for a in qs.order_by('-created_at')[:100]:
+        s = a.mentorship.student
+        m = a.mentorship.mentor
+        rows.append({
+            'id': a.pk,
+            'mentorship_id': a.mentorship_id,
+            'kind': a.kind,
+            'kind_label': a.get_kind_display(),
+            'period_start': str(a.period_start),
+            'created_at': a.created_at.isoformat() if a.created_at else '',
+            'resolved_at': a.resolved_at.isoformat() if a.resolved_at else None,
+            'student_name': s.get_full_name() or s.email.split('@')[0],
+            'mentor_name': m.get_full_name() or m.email.split('@')[0],
+        })
+    return Response(rows)
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -281,7 +306,54 @@ def request_detail(request, pk):
     if not iic(request.user) and obj.student_id != request.user.pk:
         raise PermissionDenied('Not your request.')
     data = RequestSerializer(obj, context={'request': request}).data
-    data['timeline'] = []
+    timeline = [{
+        'id': f'sub-{obj.pk}',
+        'event': 'SUBMITTED',
+        'label': 'Request submitted',
+        'actor_role': 'STUDENT',
+        'note': f'{obj.domain} mentorship request received by IIC.',
+        'created_at': obj.submitted_at.isoformat(),
+    }]
+    for c in obj.availability_checks.select_related('mentor').order_by('sent_at'):
+        mentor_label = c.mentor.get_full_name() if iic(request.user) else 'A verified alumnus'
+        timeline.append({
+            'id': f'chk-sent-{c.pk}',
+            'event': 'AVAILABILITY_SENT',
+            'label': 'Mentor availability check sent',
+            'actor_role': 'ADMIN',
+            'note': f'Asked {mentor_label} for availability.' if iic(request.user) else 'IIC contacted a matching alumni mentor.',
+            'created_at': c.sent_at.isoformat(),
+        })
+        if c.responded_at:
+            timeline.append({
+                'id': f'chk-resp-{c.pk}',
+                'event': f'AVAILABILITY_{c.status}',
+                'label': 'Mentor confirmed availability' if c.status in ('CONFIRMED', 'USED') else 'Mentor declined request',
+                'actor_role': 'MENTOR',
+                'note': c.reason or ('Ready for final IIC approval.' if c.status in ('CONFIRMED', 'USED') else 'Looking for another suitable mentor.'),
+                'created_at': c.responded_at.isoformat(),
+            })
+    pair = obj.mentorships.order_by('-started_at').first()
+    if pair:
+        timeline.append({
+            'id': f'pair-{pair.pk}',
+            'event': 'MATCH_APPROVED',
+            'label': 'Mentorship approved',
+            'actor_role': 'ADMIN',
+            'note': 'IIC finalized the pairing and opened the workspace.',
+            'created_at': pair.started_at.isoformat(),
+        })
+        if pair.closed_at:
+            timeline.append({
+                'id': f'pair-closed-{pair.pk}',
+                'event': 'MENTORSHIP_CLOSED',
+                'label': 'Mentorship completed',
+                'actor_role': 'ADMIN',
+                'note': pair.closing_reason,
+                'created_at': pair.closed_at.isoformat(),
+            })
+    timeline.sort(key=lambda item: item['created_at'])
+    data['timeline'] = timeline
     data['availability_checks'] = AvailabilitySerializer(obj.availability_checks.all(), many=True, context={'request': request}).data if iic(request.user) else None
     return Response(data)
 
@@ -324,7 +396,48 @@ def mentorship_detail(request, pk):
     pair_for_user(pk, request.user)
     pair = pair_queryset().get(pk=pk)
     data = PairSerializer(pair, context={'request': request}).data
-    data['timeline'] = []
+    timeline = [{
+        'type': 'status',
+        'event': 'MATCH_APPROVED',
+        'title': 'Mentorship started',
+        'detail': f'IIC approved pairing for {pair.request.domain}.',
+        'at': pair.started_at.isoformat(),
+    }]
+    for m in pair.meetings.all():
+        timeline.append({
+            'type': 'meeting',
+            'event': f'MEETING_{m.status}',
+            'title': f'Session {m.get_status_display().lower()} ({m.duration_minutes} min)',
+            'detail': 'Confirmed by mentor' if m.mentor_confirmed else 'Logged in workspace',
+            'at': f'{m.session_date.isoformat()}T12:00:00Z',
+        })
+    for g in pair.goals.all():
+        if g.completed and g.completed_at:
+            timeline.append({
+                'type': 'goal',
+                'event': 'GOAL_COMPLETED',
+                'title': 'Goal completed',
+                'detail': g.title,
+                'at': g.completed_at.isoformat(),
+            })
+    for o in pair.outcomes.all():
+        timeline.append({
+            'type': 'outcome',
+            'event': 'OUTCOME_RECORDED',
+            'title': o.get_kind_display(),
+            'detail': o.note or 'Milestone achieved',
+            'at': f'{o.achieved_on.isoformat()}T12:00:00Z',
+        })
+    if pair.closed_at:
+        timeline.append({
+            'type': 'status',
+            'event': 'MENTORSHIP_CLOSED',
+            'title': 'Mentorship concluded',
+            'detail': pair.closing_reason,
+            'at': pair.closed_at.isoformat(),
+        })
+    timeline.sort(key=lambda item: item['at'], reverse=True)
+    data['timeline'] = timeline
     data['approved_at'] = pair.started_at
     return Response(data)
 
@@ -354,8 +467,11 @@ def my_meetings(request):
     qs = Meeting.objects.select_related('mentorship')
     if not iic(u):
         qs = qs.filter(Q(mentorship__student=u) | Q(mentorship__mentor=u))
-    if request.query_params.get('status'):
-        qs = qs.filter(status=request.query_params['status'].upper())
+    raw_status = request.query_params.get('status')
+    if raw_status:
+        statuses = [s.strip().upper() for s in raw_status.split(',') if s.strip()]
+        if statuses:
+            qs = qs.filter(status__in=statuses)
     data = MeetingSerializer(qs.order_by('-session_date')[:100], many=True).data
     return Response({'count': len(data), 'next': None, 'previous': None, 'results': data})
 
@@ -457,3 +573,44 @@ def record_meeting(request, pk):
         meeting.save(update_fields=['status', 'mentor_confirmed'])
         log(request.user, 'MEETING_RECORDED', meeting, {'status': new_status})
     return Response(MeetingSerializer(meeting).data)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def public_stats(request):
+    """Non-PII aggregate metrics and public verified mentor highlights for the Sangam landing page."""
+    verified_mentors = MentorProfile.objects.select_related('user').filter(
+        is_verified=True, is_discoverable=True, user__is_active=True, user__role='MENTOR'
+    ).order_by('-experience_years', 'user_id')
+
+    featured = []
+    for m in verified_mentors[:6]:
+        featured.append({
+            'id': m.user_id,
+            'name': m.user.get_full_name() or m.user.first_name,
+            'current_role': m.current_role,
+            'company': m.company,
+            'domain': m.domain,
+            'specialty': m.specialty,
+            'experience_years': m.experience_years,
+            'skills': (m.skills or [])[:4],
+            'graduation_year': m.graduation_year,
+        })
+
+    domains = list(
+        MentorProfile.objects.filter(is_verified=True, is_discoverable=True)
+        .values('domain')
+        .annotate(mentors=Count('id'))
+        .order_by('-mentors', 'domain')
+    )
+
+    return Response({
+        'verified_mentors': MentorProfile.objects.filter(is_verified=True).count(),
+        'approved_students': StudentProfile.objects.filter(approval_status='APPROVED').count(),
+        'mentorships_total': Mentorship.objects.count(),
+        'active_mentorships': Mentorship.objects.filter(status='ACTIVE').count(),
+        'meetings_held': Meeting.objects.filter(status='HELD').count(),
+        'outcomes_recorded': Outcome.objects.count(),
+        'domains': domains,
+        'featured_mentors': featured,
+    })
