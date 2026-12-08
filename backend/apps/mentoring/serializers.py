@@ -104,6 +104,18 @@ class RequestSerializer(serializers.ModelSerializer):
     def get_priority(self, obj) -> dict | None:
         if not iic(viewer(self)):
             return None
+        a = obj.ai_assessments.first()
+        if a:
+            return {
+                'assessment_id': a.pk,
+                'suggested': a.suggested_priority,
+                'effective': a.effective_priority,
+                'explanation': a.explanation,
+                'confidence': a.confidence,
+                'overridden': bool(a.override_priority),
+                'override_reason': a.override_reason,
+                'assessed_at': a.created_at.isoformat() if a.created_at else '',
+            }
         return {'suggested': 'MEDIUM', 'effective': 'MEDIUM', 'explanation': 'Standard triage priority'}
 
     def get_student_summary(self, obj) -> dict | None:
@@ -165,13 +177,14 @@ class PairSerializer(serializers.ModelSerializer):
     mentor_name = serializers.SerializerMethodField()
     mentor_profile = serializers.SerializerMethodField()
     request_summary = serializers.SerializerMethodField()
+    closure_type = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
     open_alerts = serializers.SerializerMethodField()
 
     class Meta:
         model = Mentorship
         fields = ('id','request','student','mentor','status','started_at','closed_at','student_contact','mentor_contact',
-                'student_name','mentor_name','mentor_profile','request_summary','closing_reason',
+                'student_name','mentor_name','mentor_profile','request_summary','closure_type','closing_reason',
                 'progress','open_alerts')
 
     def _can_see(self, obj):
@@ -199,6 +212,18 @@ class PairSerializer(serializers.ModelSerializer):
 
     def get_request_summary(self, obj) -> dict:
         return {'id': obj.request_id, 'domain': obj.request.domain, 'pathway': obj.request.pathway, 'status': obj.request.status}
+
+    def get_closure_type(self, obj) -> str:
+        if obj.status != 'CLOSED':
+            return ''
+        reason = (obj.closing_reason or '').lower()
+        if 'reassign' in reason or 'new mentor' in reason:
+            return 'REASSIGNED'
+        if 'withdrew' in reason or 'withdraw' in reason:
+            return 'STUDENT_WITHDREW'
+        if 'unavailable' in reason:
+            return 'MENTOR_UNAVAILABLE'
+        return 'COMPLETED'
 
     def get_progress(self, obj) -> dict:
         goals = list(obj.goals.all())
