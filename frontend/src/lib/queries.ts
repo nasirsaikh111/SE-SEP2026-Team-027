@@ -133,7 +133,7 @@ export function useNotificationActions() {
 // ---- profile updates ----------------------------------------------------------
 export function useProfileActions() {
   return {
-    updateMe: useAction((body: { first_name: string; last_name: string }) => patch<T.Me>('/auth/me/', body), [['me']]),
+    updateMe: useAction((body: { first_name: string; last_name: string }) => patch<T.Me>('/auth/me/', body), [['me'], ['dashboard']]),
     updateStudent: useAction((body: Partial<T.StudentProfile>) => patch('/students/me/', body), [['student-profile'], ['me'], ['dashboard']]),
     updateMentor: useAction((body: Partial<T.MentorProfile>) => patch('/mentor/profile/', body), [['mentor-profile'], ['me']]),
     availability: useAction((is_available: boolean) => patch('/mentor/availability/', { is_available }), [['mentor-profile'], ['me'], ['dashboard']]),

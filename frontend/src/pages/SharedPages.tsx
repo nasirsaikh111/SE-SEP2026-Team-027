@@ -33,13 +33,20 @@ function NameModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { me } = useAuth()
   const { updateMe } = useProfileActions()
   const { register, handleSubmit } = useForm({ values: { first_name: me?.first_name ?? '', last_name: me?.last_name ?? '' } })
+  const close = () => { updateMe.reset(); onClose() }
+  const onSubmit = handleSubmit(async (v) => {
+    try {
+      await updateMe.mutateAsync(v)
+      close()
+    } catch { /* surfaced by ErrorAlert */ }
+  })
   return (
-    <Modal open={open} onClose={onClose} size="sm" title="Your name">
-      <form onSubmit={handleSubmit(async (v) => { await updateMe.mutateAsync(v); onClose() })} className="flex flex-col gap-3">
-        <Field label="First name"><input className="input w-full" {...register('first_name')} /></Field>
-        <Field label="Last name"><input className="input w-full" {...register('last_name')} /></Field>
+    <Modal open={open} onClose={close} size="sm" title="Your name">
+      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+        <Field label="First name"><input className="input w-full" maxLength={150} {...register('first_name', { required: true })} /></Field>
+        <Field label="Last name"><input className="input w-full" maxLength={150} {...register('last_name')} /></Field>
         <ErrorAlert error={updateMe.error} />
-        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={updateMe.isPending}>Save name</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={close}>Cancel</button><button className="btn btn-primary" disabled={updateMe.isPending}>Save name</button></div>
       </form>
     </Modal>
   )
