@@ -1,4 +1,5 @@
 import csv
+from datetime import date, datetime
 import re
 from django.db import transaction
 from django.db.models import Count, Q
@@ -362,12 +363,22 @@ def request_detail(request, pk):
 @permission_classes([IsAuthenticated])
 def transition(request, pk):
     require_iic(request.user)
-    obj = get_object_or_404(MentoringRequest, pk=pk)
-    to_status = str(request.data.get('to_status', '')).upper()
-    note = str(request.data.get('note', ''))
-    if to_status:
+    with transaction.atomic():
+        obj = get_object_or_404(MentoringRequest.objects.select_for_update(), pk=pk)
+        to_status = str(request.data.get('to_status', '')).strip().upper()
+        note = str(request.data.get('note') or request.data.get('reason') or '').strip()
+        if to_status not in MentoringRequest.Status.values:
+            raise ValidationError({'to_status': f'Invalid status. Must be one of: {", ".join(MentoringRequest.Status.values)}.'})
+        if to_status == MentoringRequest.Status.MATCHED:
+            raise ValidationError({'to_status': 'Use availability approval to match a request.'})
+        if obj.status in (MentoringRequest.Status.MATCHED, MentoringRequest.Status.WITHDRAWN, MentoringRequest.Status.CLOSED):
+            raise ValidationError('Matched, withdrawn, or closed requests cannot be transitioned.')
+        if to_status == MentoringRequest.Status.CLOSED and not note:
+            raise ValidationError({'note': 'A reason is required when closing a request.'})
         obj.status = to_status
         obj.save(update_fields=['status', 'updated_at'])
+        if to_status in (MentoringRequest.Status.CLOSED, MentoringRequest.Status.WITHDRAWN):
+            AvailabilityCheck.objects.filter(request=obj, status='PENDING').update(status='EXPIRED')
         log(request.user, 'REQUEST_STATUS_UPDATED', obj, {'to_status': to_status, 'note': note})
     return Response(RequestSerializer(request_queryset().get(pk=pk), context={'request': request}).data)
 
@@ -446,17 +457,23 @@ def mentorship_detail(request, pk):
 @permission_classes([IsAuthenticated])
 def reassign(request, pk):
     require_iic(request.user)
-    pair = get_object_or_404(Mentorship, pk=pk)
-    reason = str(request.data.get('reason', ''))
+    reason = str(request.data.get('reason', '')).strip()
+    if not reason:
+        raise ValidationError({'reason': 'Reason is required for reassignment.'})
     with transaction.atomic():
-        pair.status = 'CLOSED'
-        pair.closing_reason = reason
+        pair = get_object_or_404(Mentorship.objects.select_for_update(), pk=pk)
+        if pair.status != Mentorship.Status.ACTIVE:
+            raise ValidationError('Only an active mentorship can be reassigned.')
+        pair.status = Mentorship.Status.CLOSED
+        pair.closing_reason = reason if 'reassign' in reason.lower() else f'Reassigned: {reason}'
         pair.closed_at = timezone.now()
         pair.save(update_fields=['status', 'closing_reason', 'closed_at'])
         req = pair.request
-        req.status = 'UNDER_REVIEW'
+        req.status = MentoringRequest.Status.WAITING
         req.save(update_fields=['status', 'updated_at'])
         log(request.user, 'MENTORSHIP_REASSIGNED', pair, {'reason': reason})
+        inform(pair.student, 'Mentorship reassignment', 'IIC closed this pairing and reopened your request to find a new mentor.')
+        inform(pair.mentor, 'Mentorship ended', 'IIC has closed this mentorship pairing for reassignment.')
     return Response(RequestSerializer(request_queryset().get(pk=req.pk), context={'request': request}).data)
 
 
@@ -521,12 +538,53 @@ def calendar_disconnect(request):
         'connected_at': None
     })
 
+def _parse_meeting_fields(data, default_date=None, default_duration=None):
+    raw_date = data.get('session_date') or data.get('date')
+    if raw_date is not None and raw_date != '':
+        if isinstance(raw_date, date) and not isinstance(raw_date, datetime):
+            parsed_date = raw_date
+        else:
+            try:
+                parsed_date = date.fromisoformat(str(raw_date).strip())
+            except ValueError:
+                raise ValidationError({'session_date': 'Enter a valid date in YYYY-MM-DD format.'})
+    else:
+        parsed_date = default_date
+
+    start_t = data.get('start_time')
+    end_t = data.get('end_time')
+    if 'duration_minutes' in data and data.get('duration_minutes') not in (None, ''):
+        raw_dur = data.get('duration_minutes')
+        if isinstance(raw_dur, bool):
+            raise ValidationError({'duration_minutes': 'Meeting duration must be between 1 and 720 minutes.'})
+        try:
+            duration = int(raw_dur)
+        except (TypeError, ValueError):
+            raise ValidationError({'duration_minutes': 'Meeting duration must be a whole number of minutes.'})
+    elif start_t and end_t:
+        try:
+            sh, sm = (int(x) for x in str(start_t).split(':')[:2])
+            eh, em = (int(x) for x in str(end_t).split(':')[:2])
+        except (TypeError, ValueError):
+            raise ValidationError({'start_time': 'Enter valid start and end times (HH:MM).'})
+        duration = (eh * 60 + em) - (sh * 60 + sm)
+        if duration < 1 or duration > 720:
+            raise ValidationError({'end_time': 'End time must be after start time (1–720 minutes).'})
+    else:
+        duration = default_duration
+
+    if duration is None or duration < 1 or duration > 720:
+        raise ValidationError({'duration_minutes': 'Meeting duration must be between 1 and 720 minutes.'})
+    return parsed_date, duration
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def schedule_meeting(request, pk):
     pair = pair_for_user(pk, request.user, only_active=True)
-    session_date = request.data.get('session_date') or timezone.now().date()
-    duration = int(request.data.get('duration_minutes', 60))
+    session_date, duration = _parse_meeting_fields(
+        request.data, default_date=timezone.localdate(), default_duration=60
+    )
     meeting = Meeting.objects.create(
         mentorship=pair,
         session_date=session_date,
@@ -543,10 +601,11 @@ def schedule_meeting(request, pk):
 def reschedule_meeting(request, pk):
     meeting = get_object_or_404(Meeting, pk=pk)
     pair_for_user(meeting.mentorship_id, request.user, only_active=True)
-    if 'session_date' in request.data:
-        meeting.session_date = request.data['session_date']
-    if 'duration_minutes' in request.data:
-        meeting.duration_minutes = int(request.data['duration_minutes'])
+    session_date, duration = _parse_meeting_fields(
+        request.data, default_date=meeting.session_date, default_duration=meeting.duration_minutes
+    )
+    meeting.session_date = session_date
+    meeting.duration_minutes = duration
     meeting.save()
     log(request.user, 'MEETING_RESCHEDULED', meeting)
     return Response(MeetingSerializer(meeting).data)

@@ -30,6 +30,7 @@ urlpatterns = [
     path('mentorships/', v.mentorships),
     path('mentorships/<int:pk>/', v.mentorship_detail),
     path('mentorships/<int:pk>/reassign/', v.reassign),
+    path('admin/mentorships/<int:pk>/reassign/', v.reassign),
     path('admin/mentorships/<int:pk>/close/', v.close),
 
     # Goals

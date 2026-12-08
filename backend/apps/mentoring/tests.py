@@ -74,3 +74,92 @@ class SangamWorkflowTests(TestCase):
         response=self.client.post('/api/v1/ai/chat/',{'message':'How do I request a mentor?'},format='json')
         self.assertEqual(response.status_code,200,response.data)
         self.assertFalse(response.data['message_stored'])
+
+
+class ValidationAndFrontendFixesTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(email='student2@study.iitm.ac.in', password='GoodPass123!', role='STUDENT', first_name='Asha', last_name='Rao')
+        StudentProfile.objects.create(user=self.student, iitm_roll_number='21f100999', level='DEGREE', courses=['Python'], cgpa='8.4', approval_status='APPROVED')
+        self.mentor = User.objects.create_user(email='mentor2@example.org', password='GoodPass123!', role='MENTOR', first_name='Vikram', last_name='Nair')
+        MentorProfile.objects.create(user=self.mentor, alumni_roll_number='AL99', graduation_year=2022,
+                                     domain='Software', specialty='Backend', current_role='Engineer', experience_years=4, is_verified=True)
+        self.iic = User.objects.create_superuser(email='iic2@example.org', password='GoodPass123!', first_name='Kavita', last_name='Iyer')
+        self.client = APIClient()
+        self.req_data = {
+            'pathway': 'JOB',
+            'domain': 'Software',
+            'background': 'Degree student',
+            'problem_statement': 'Looking for detailed backend engineering guidance, database schema optimization, and mock interview practice.',
+        }
+
+    def test_edit_own_name_and_validation(self):
+        self.client.force_authenticate(user=self.student)
+        self.assertEqual(self.client.patch('/api/v1/auth/me/', {'first_name': '   ', 'last_name': 'Verma'}, format='json').status_code, 400)
+        res = self.client.patch('/api/v1/auth/me/', {'first_name': 'Ananya', 'last_name': 'Verma'}, format='json')
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data['first_name'], 'Ananya')
+        self.assertEqual(res.data['last_name'], 'Verma')
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.get_full_name(), 'Ananya Verma')
+
+    def test_request_status_validation_on_transition(self):
+        req = MentoringRequest.objects.create(student=self.student, **self.req_data)
+        self.client.force_authenticate(user=self.iic)
+        self.assertEqual(self.client.post(f'/api/v1/admin/requests/{req.pk}/transition/', {'to_status': 'INVALID'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(f'/api/v1/admin/requests/{req.pk}/transition/', {'to_status': 'MATCHED'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(f'/api/v1/admin/requests/{req.pk}/transition/', {'to_status': 'CLOSED'}, format='json').status_code, 400)
+        ok = self.client.post(f'/api/v1/admin/requests/{req.pk}/transition/', {'to_status': 'UNDER_REVIEW'}, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data['status'], 'UNDER_REVIEW')
+        closed = self.client.post(f'/api/v1/admin/requests/{req.pk}/transition/', {'to_status': 'CLOSED', 'note': 'Resolved offline'}, format='json')
+        self.assertEqual(closed.status_code, 200)
+        self.assertEqual(closed.data['status'], 'CLOSED')
+        self.assertEqual(self.client.post(f'/api/v1/admin/requests/{req.pk}/transition/', {'to_status': 'WAITING'}, format='json').status_code, 400)
+
+    def test_meeting_length_validation_and_reassignment(self):
+        from .models import AvailabilityCheck
+        req = MentoringRequest.objects.create(student=self.student, **self.req_data, status='MATCHED')
+        chk = AvailabilityCheck.objects.create(request=req, mentor=self.mentor, status='USED')
+        pair = Mentorship.objects.create(request=req, availability_check=chk, student=self.student, mentor=self.mentor, approved_by=self.iic)
+
+        self.client.force_authenticate(user=self.mentor)
+        self.assertEqual(self.client.post(f'/api/v1/mentorships/{pair.pk}/meetings/schedule/', {'duration_minutes': 0}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(f'/api/v1/mentorships/{pair.pk}/meetings/schedule/', {'duration_minutes': 721}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(f'/api/v1/mentorships/{pair.pk}/meetings/schedule/', {'duration_minutes': 'abc'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(f'/api/v1/mentorships/{pair.pk}/meetings/schedule/', {'date': today_str(), 'start_time': '18:30', 'end_time': '18:00'}, format='json').status_code, 400)
+
+        created = self.client.post(f'/api/v1/mentorships/{pair.pk}/meetings/schedule/', {'date': today_str(), 'start_time': '18:30', 'end_time': '19:15'}, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['duration_minutes'], 45)
+        mid = created.data['id']
+        self.assertEqual(self.client.post(f'/api/v1/meetings/{mid}/reschedule/', {'duration_minutes': 900}, format='json').status_code, 400)
+        moved = self.client.post(f'/api/v1/meetings/{mid}/reschedule/', {'duration_minutes': 60}, format='json')
+        self.assertEqual(moved.status_code, 200)
+        self.assertEqual(moved.data['duration_minutes'], 60)
+
+        self.client.force_authenticate(user=self.iic)
+        self.assertEqual(self.client.post(f'/api/v1/admin/mentorships/{pair.pk}/reassign/', {'reason': '  '}, format='json').status_code, 400)
+        reassigned = self.client.post(f'/api/v1/admin/mentorships/{pair.pk}/reassign/', {'reason': 'Domain shift requested'}, format='json')
+        self.assertEqual(reassigned.status_code, 200, reassigned.data)
+        self.assertEqual(reassigned.data['status'], 'WAITING')
+        pair.refresh_from_db()
+        self.assertEqual(pair.status, 'CLOSED')
+        self.assertEqual(self.client.post(f'/api/v1/admin/mentorships/{pair.pk}/reassign/', {'reason': 'Again'}, format='json').status_code, 400)
+
+    def test_help_article_validation(self):
+        self.client.force_authenticate(user=self.iic)
+        self.assertEqual(self.client.post('/api/v1/admin/knowledge/', {'title': '   ', 'content': 'Body'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/v1/admin/knowledge/', {'title': 'Valid', 'content': ''}, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/v1/admin/knowledge/', {'title': 'Valid', 'content': 'Body', 'audience': 'PUBLIC'}, format='json').status_code, 400)
+        created = self.client.post('/api/v1/admin/knowledge/', {'title': 'Valid Guide', 'content': 'Clear institutional instructions.', 'audience': 'STUDENT', 'is_published': True}, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        aid = created.data['id']
+        self.assertEqual(self.client.patch(f'/api/v1/admin/knowledge/{aid}/', {'title': ''}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(f'/api/v1/admin/knowledge/{aid}/', {'audience': 'INVALID'}, format='json').status_code, 400)
+        updated = self.client.patch(f'/api/v1/admin/knowledge/{aid}/', {'title': 'Updated Guide'}, format='json')
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data['title'], 'Updated Guide')
+
+
+def today_str():
+    return timezone.localdate().isoformat()

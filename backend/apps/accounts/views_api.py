@@ -23,9 +23,26 @@ class RegisterView(generics.CreateAPIView):
         u=s.save()
         return Response({'id':u.pk,'approval_status':'PENDING','message':'IIC approval required.'},status=201)
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def me(request):
+    if request.method == 'PATCH':
+        u = request.user
+        update_fields = []
+        if 'first_name' in request.data:
+            first_name = request.data.get('first_name')
+            if not isinstance(first_name, str) or not first_name.strip() or len(first_name.strip()) > 150:
+                raise ValidationError({'first_name': 'First name is required and must be at most 150 characters.'})
+            u.first_name = first_name.strip()
+            update_fields.append('first_name')
+        if 'last_name' in request.data:
+            last_name = request.data.get('last_name')
+            if not isinstance(last_name, str) or len(last_name.strip()) > 150:
+                raise ValidationError({'last_name': 'Last name must be at most 150 characters.'})
+            u.last_name = last_name.strip()
+            update_fields.append('last_name')
+        if update_fields:
+            u.save(update_fields=update_fields)
     return Response(MeSerializer(request.user).data)
 
 @api_view(['GET','PATCH'])
@@ -132,9 +149,9 @@ def invite_mentor(request,pk):
 def activate_mentor(request):
     from django.contrib.auth.tokens import default_token_generator
     from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError as DjangoValidationError
     from django.utils.http import urlsafe_base64_decode
     from django.utils.encoding import force_str
-    from rest_framework.exceptions import ValidationError
     try:
         uid=force_str(urlsafe_base64_decode(request.data.get('uid','')))
         u=User.objects.get(pk=uid,role='MENTOR')
@@ -143,7 +160,12 @@ def activate_mentor(request):
     if not default_token_generator.check_token(u,str(request.data.get('token',''))):
         raise ValidationError('Expired or invalid invitation.')
     pwd=request.data.get('password','')
-    validate_password(pwd,user=u)
+    if not isinstance(pwd, str) or not pwd:
+        raise ValidationError({'password': ['Password is required.']})
+    try:
+        validate_password(pwd,user=u)
+    except DjangoValidationError as exc:
+        raise ValidationError({'password': list(exc.messages)})
     u.set_password(pwd);u.save(update_fields=['password'])
     return Response({'activated':True})
 

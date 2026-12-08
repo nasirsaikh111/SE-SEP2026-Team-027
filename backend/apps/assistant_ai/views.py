@@ -223,20 +223,54 @@ def health(request):
     return Response(services.health())
 
 
+def _validate_knowledge_payload(data, partial=False):
+    errors = {}
+    cleaned = {}
+    if not partial or 'title' in data:
+        title = data.get('title', '')
+        if not isinstance(title, str) or not title.strip():
+            errors['title'] = 'Title is required.'
+        elif len(title.strip()) > 180:
+            errors['title'] = 'Title must be at most 180 characters.'
+        else:
+            cleaned['title'] = title.strip()
+
+    if not partial or 'content' in data:
+        content = data.get('content', '')
+        if not isinstance(content, str) or not content.strip():
+            errors['content'] = 'Content is required.'
+        elif len(content.strip()) > 20000:
+            errors['content'] = 'Content must be at most 20,000 characters.'
+        else:
+            cleaned['content'] = content.strip()
+
+    if not partial or 'audience' in data:
+        audience = data.get('audience', 'ALL') if not partial else data.get('audience')
+        if not isinstance(audience, str) or audience.strip().upper() not in KnowledgeArticle.Audience.values:
+            errors['audience'] = f'Audience must be one of: {", ".join(KnowledgeArticle.Audience.values)}.'
+        else:
+            cleaned['audience'] = audience.strip().upper()
+
+    if 'is_published' in data:
+        pub = data.get('is_published')
+        if not isinstance(pub, bool):
+            errors['is_published'] = 'is_published must be a boolean.'
+        else:
+            cleaned['is_published'] = pub
+    elif not partial:
+        cleaned['is_published'] = False
+
+    if errors:
+        raise ValidationError(errors)
+    return cleaned
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsIIC])
 def admin_knowledge(request):
     if request.method == 'POST':
-        title = request.data.get('title', '')
-        content = request.data.get('content', '')
-        audience = request.data.get('audience', 'ALL')
-        is_published = bool(request.data.get('is_published', False))
-        art = KnowledgeArticle.objects.create(
-            title=title,
-            content=content,
-            audience=audience,
-            is_published=is_published
-        )
+        cleaned = _validate_knowledge_payload(request.data, partial=False)
+        art = KnowledgeArticle.objects.create(**cleaned)
         return Response({
             'id': art.pk,
             'title': art.title,
@@ -258,9 +292,9 @@ def admin_knowledge_detail(request, pk):
         art.delete()
         return Response(status=204)
     if request.method == 'PATCH':
-        for field in ('title', 'content', 'audience', 'is_published'):
-            if field in request.data:
-                setattr(art, field, request.data[field])
+        cleaned = _validate_knowledge_payload(request.data, partial=True)
+        for field, value in cleaned.items():
+            setattr(art, field, value)
         art.save()
     return Response({
         'id': art.pk,
