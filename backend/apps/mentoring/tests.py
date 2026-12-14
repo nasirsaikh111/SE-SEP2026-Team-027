@@ -185,6 +185,29 @@ class ValidationAndFrontendFixesTests(TestCase):
         deleted = self.client.delete(f'/api/v1/goals/{gid}/')
         self.assertEqual(deleted.status_code, 204)
 
+    def test_requests_comma_separated_status_and_search_filter(self):
+        self.client.force_authenticate(user=self.student)
+        res = self.client.post(
+            '/api/v1/requests/',
+            {
+                'pathway': 'JOB',
+                'domain': 'Software',
+                'background': 'Final term student',
+                'problem_statement': 'Preparing for backend systems interviews and need structured review of distributed API projects and SQL tuning.',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+
+        self.client.force_authenticate(user=self.iic)
+        open_list = self.client.get('/api/v1/requests/?status=SUBMITTED,UNDER_REVIEW,WAITING')
+        self.assertEqual(open_list.status_code, 200)
+        self.assertEqual(open_list.data['count'], 1)
+
+        searched = self.client.get('/api/v1/requests/?status=SUBMITTED,UNDER_REVIEW,WAITING&search=backend')
+        self.assertEqual(searched.status_code, 200)
+        self.assertEqual(searched.data['count'], 1)
+
 
 def today_str():
     return timezone.localdate().isoformat()

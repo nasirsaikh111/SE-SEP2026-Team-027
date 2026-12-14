@@ -162,6 +162,8 @@ STUDENTS = [
     ('vignesh@ds.study.iitm.ac.in', 'Vigneshwaran', 'Sundaram', '21f101140', 'DEGREE', '8.88', ['MLF', 'MLT', 'DL', 'System Commands'], 'APPROVED'),
     ('mehak@ds.study.iitm.ac.in', 'Mehak', 'Kapoor', '22f101195', 'DEGREE', '8.64', ['MLF', 'MLT', 'Algorithms', 'Linear Algebra'], 'APPROVED'),
     ('deepak@ds.study.iitm.ac.in', 'Deepak', 'Verma', '22f101230', 'DEGREE', '8.22', ['Business Analytics', 'Stats-II', 'BDM', 'SQL'], 'APPROVED'),
+    ('nikhita@ds.study.iitm.ac.in', 'Nikhita', 'Rao', '22f101288', 'DEGREE', '8.71', ['Product Thinking', 'BDM', 'MAD-II', 'SQL'], 'APPROVED'),
+    ('prateek@ds.study.iitm.ac.in', 'Prateek', 'Bansal', '21f101315', 'DEGREE', '8.48', ['MLF', 'MLT', 'Deep Learning', 'Python'], 'APPROVED'),
     # Pending & Rejected students
     ('diya@ds.study.iitm.ac.in', 'Diya', 'Sengupta', '23f100215', 'DEGREE', '8.54', ['Python', 'PDSA', 'DBMS', 'MAD-I'], 'PENDING'),
     ('arnav@ds.study.iitm.ac.in', 'Arnav', 'Kapoor', '23f100442', 'DEGREE', '7.76', ['Maths-II', 'Stats-II', 'MLF'], 'PENDING'),
@@ -728,7 +730,7 @@ class Command(BaseCommand):
             )
             assess_request_priority(req)
 
-        # D) 3 Fresh Requests awaiting IIC review (SUBMITTED / UNDER_REVIEW)
+        # D) 5 Fresh Requests awaiting IIC review (SUBMITTED / UNDER_REVIEW)
         for s_email, pref_email, pathway, domain, days_ago, status, problem in [
             ('abhishek@ds.study.iitm.ac.in', 'rohan.s@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1, 'SUBMITTED',
              'Urgent SOP and university shortlisting review needed before my December 15 graduate application deadline in Germany and Switzerland.'),
@@ -736,6 +738,10 @@ class Command(BaseCommand):
              'Want guidance on containerizing backend APIs, learning CI/CD workflows, and preparing for junior software / DevOps roles.'),
             ('riya@ds.study.iitm.ac.in', 'neha.s@alumni.example.org', 'JOB', 'Analytics', 0, 'SUBMITTED',
              'Need help structuring case studies from Business Analytics and SQL coursework to stand out in upcoming analyst hiring drives.'),
+            ('nikhita@ds.study.iitm.ac.in', 'tanvi.g@alumni.example.org', 'JOB', 'Product', 1, 'SUBMITTED',
+             'Preparing for product analyst and APM roles and would appreciate structured feedback on user-funnel teardowns and PRD writing.'),
+            ('prateek@ds.study.iitm.ac.in', 'karthik.v@alumni.example.org', 'JOB', 'Data & ML', 0, 'UNDER_REVIEW',
+             'Looking for mentorship on packaging my Scikit-learn and FastAPI ML models with automated tests, monitoring, and model cards.'),
         ]:
             st = students_dict[s_email]
             pref = mentors_dict.get(pref_email)

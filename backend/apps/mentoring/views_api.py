@@ -55,7 +55,18 @@ def requests(request):
         elif queue == 'waiting':
             qs = qs.filter(status='WAITING')
         elif request.query_params.get('status'):
-            qs = qs.filter(status=request.query_params['status'].upper())
+            statuses = [s.strip().upper() for s in request.query_params['status'].split(',') if s.strip()]
+            if statuses:
+                qs = qs.filter(status__in=statuses)
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(domain__icontains=search)
+                | Q(problem_statement__icontains=search)
+                | Q(student__first_name__icontains=search)
+                | Q(student__last_name__icontains=search)
+                | Q(student__email__icontains=search)
+            )
         data = RequestSerializer(qs.order_by('-submitted_at')[:200], many=True, context={'request': request}).data
         return Response({'count': len(data), 'next': None, 'previous': None, 'results': data})
     require_student(request.user)
