@@ -175,6 +175,48 @@ def goal_complete(request,pk):
     goal.completed=value;goal.completed_at=timezone.now() if value else None;goal.save(update_fields=['completed','completed_at'])
     return Response(GoalSerializer(goal).data)
 
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def goal_detail(request, pk):
+    goal = get_object_or_404(Goal, pk=pk)
+    pair_for_user(goal.mentorship_id, request.user, only_active=True)
+    if request.user.pk not in (goal.mentorship.student_id, goal.mentorship.mentor_id):
+        raise PermissionDenied('Pair participant only.')
+    if request.method == 'DELETE':
+        slot = goal.slot
+        mentorship = goal.mentorship
+        goal.delete()
+        log(request.user, 'GOAL_DELETED', mentorship, {'slot': slot})
+        return Response(status=204)
+
+    update_fields = []
+    if 'title' in request.data:
+        title = request.data.get('title')
+        if not isinstance(title, str) or not title.strip():
+            raise ValidationError({'title': 'Goal title is required.'})
+        if len(title.strip()) > 250:
+            raise ValidationError({'title': 'Goal title must be at most 250 characters.'})
+        goal.title = title.strip()
+        update_fields.append('title')
+    if 'target_date' in request.data:
+        raw_date = request.data.get('target_date')
+        try:
+            goal.target_date = date.fromisoformat(str(raw_date).strip())
+        except ValueError:
+            raise ValidationError({'target_date': 'Enter a valid target date in YYYY-MM-DD format.'})
+        update_fields.append('target_date')
+    if 'completed' in request.data:
+        value = request.data.get('completed')
+        if not isinstance(value, bool):
+            raise ValidationError({'completed': 'completed must be boolean.'})
+        goal.completed = value
+        goal.completed_at = timezone.now() if value else None
+        update_fields.extend(['completed', 'completed_at'])
+    if update_fields:
+        goal.save(update_fields=update_fields)
+        log(request.user, 'GOAL_UPDATED', goal.mentorship, {'slot': goal.slot})
+    return Response(GoalSerializer(goal).data)
+
 @api_view(['GET','POST'])
 @permission_classes([IsAuthenticated])
 def meetings(request,pk):

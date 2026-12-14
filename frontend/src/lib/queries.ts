@@ -92,6 +92,8 @@ export interface ScheduleInput { date: string; start_time: string; end_time: str
 export function useWorkspaceActions(pairId?: number | null) {
   return {
     addGoal: useAction((body: { slot: number; title: string; target_date: string }) => post(`/mentorships/${pairId}/goals/`, body), PAIR_KEYS),
+    updateGoal: useAction(({ id, ...body }: { id: number; title: string; target_date: string }) => patch<T.Goal>(`/goals/${id}/`, body), PAIR_KEYS),
+    deleteGoal: useAction((id: number) => del(`/goals/${id}/`), PAIR_KEYS),
     toggleGoal: useAction(({ id, completed }: { id: number; completed: boolean }) => patch(`/goals/${id}/complete/`, { completed }), PAIR_KEYS),
     logMeeting: useAction((body: { session_date: string; duration_minutes: number; status: string; meeting_format: T.MeetingFormat }) => post(`/mentorships/${pairId}/meetings/`, body), PAIR_KEYS),
     confirmMeeting: useAction((id: number) => post(`/meetings/${id}/confirm/`), PAIR_KEYS),
