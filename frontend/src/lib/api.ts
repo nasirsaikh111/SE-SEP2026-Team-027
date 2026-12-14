@@ -86,8 +86,19 @@ interface ErrorBody { detail?: string; code?: string; errors?: unknown; [field: 
 export function errorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) return 'Cannot reach the Sangam server. Check your connection.'
-    const body = error.response.data as ErrorBody | undefined
-    if (body && typeof body.detail === 'string' && body.detail) return body.detail
+    const body = error.response.data as unknown
+    if (typeof body === 'string' && body.trim() && !body.trim().startsWith('<')) return body.trim()
+    if (Array.isArray(body) && body.length > 0) return String(body[0])
+    if (body && typeof body === 'object') {
+      const rec = body as ErrorBody
+      if (typeof rec.detail === 'string' && rec.detail) return rec.detail
+      if (Array.isArray(rec.non_field_errors) && rec.non_field_errors.length > 0) return String(rec.non_field_errors[0])
+      for (const [key, val] of Object.entries(rec)) {
+        if (['code', 'status_code', 'errors'].includes(key) || val == null) continue
+        if (Array.isArray(val) && val.length > 0) return String(val[0])
+        if (typeof val === 'string' && val) return val
+      }
+    }
     if (error.response.status === 403) return 'You do not have permission to do this.'
     if (error.response.status === 404) return 'Not found.'
   }

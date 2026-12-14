@@ -156,11 +156,17 @@ def goals(request,pk):
     pair=pair_for_user(pk,request.user,only_active=request.method=='POST')
     if request.method=='GET':return Response(GoalSerializer(pair.goals.order_by('slot'),many=True).data)
     if request.user.pk not in (pair.student_id,pair.mentor_id):raise PermissionDenied('Pair participant only.')
-    s=GoalSerializer(data=request.data);s.is_valid(raise_exception=True)
+    data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
     with transaction.atomic():
         Mentorship.objects.select_for_update().get(pk=pair.pk)
         if pair.goals.count()>=3:raise ValidationError('Maximum three shared goals.')
-        if pair.goals.filter(slot=s.validated_data['slot']).exists():raise ValidationError('Goal slot already used.')
+        used_slots = set(pair.goals.values_list('slot', flat=True))
+        if data.get('slot') in (None, ''):
+            free = next((n for n in (1, 2, 3) if n not in used_slots), None)
+            if free is not None:
+                data['slot'] = free
+        s=GoalSerializer(data=data);s.is_valid(raise_exception=True)
+        if s.validated_data['slot'] in used_slots:raise ValidationError('Goal slot already used.')
         obj=s.save(mentorship=pair,completed=False)
     return Response(GoalSerializer(obj).data,status=201)
 
