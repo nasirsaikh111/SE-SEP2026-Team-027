@@ -160,6 +160,8 @@ STUDENTS = [
     ('gaurav@ds.study.iitm.ac.in', 'Gaurav', 'Malhotra', '21f101021', 'DEGREE', '8.12', ['Java', 'MAD-I', 'MAD-II', 'SE'], 'APPROVED'),
     ('pallavi@ds.study.iitm.ac.in', 'Pallavi', 'Joshi', '21f101089', 'DEGREE', '8.79', ['Stats-II', 'BA', 'BDM', 'MLF'], 'APPROVED'),
     ('vignesh@ds.study.iitm.ac.in', 'Vigneshwaran', 'Sundaram', '21f101140', 'DEGREE', '8.88', ['MLF', 'MLT', 'DL', 'System Commands'], 'APPROVED'),
+    ('mehak@ds.study.iitm.ac.in', 'Mehak', 'Kapoor', '22f101195', 'DEGREE', '8.64', ['MLF', 'MLT', 'Algorithms', 'Linear Algebra'], 'APPROVED'),
+    ('deepak@ds.study.iitm.ac.in', 'Deepak', 'Verma', '22f101230', 'DEGREE', '8.22', ['Business Analytics', 'Stats-II', 'BDM', 'SQL'], 'APPROVED'),
     # Pending & Rejected students
     ('diya@ds.study.iitm.ac.in', 'Diya', 'Sengupta', '23f100215', 'DEGREE', '8.54', ['Python', 'PDSA', 'DBMS', 'MAD-I'], 'PENDING'),
     ('arnav@ds.study.iitm.ac.in', 'Arnav', 'Kapoor', '23f100442', 'DEGREE', '7.76', ['Maths-II', 'Stats-II', 'MLF'], 'PENDING'),
@@ -633,12 +635,18 @@ class Command(BaseCommand):
         # ------------------------------------------------------------------
         # 6. Open Pipeline: Confirmed (awaiting IIC approval), Pending Mentor, Declined/Waiting, Submitted/Under Review, Withdrawn
         # ------------------------------------------------------------------
-        # A) 2 Confirmed Availability Checks ready for IIC approval
+        # A) 5 Confirmed Availability Checks ready for IIC approval
         for s_email, m_email, pathway, domain, days_ago, problem in [
             ('rahul@ds.study.iitm.ac.in', 'rohan.s@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 5,
              'I need assistance refining my Statement of Purpose (SOP), shortlisting TU9 universities in Germany, and checking DAAD scholarship deadlines before December 20.'),
             ('pooja@ds.study.iitm.ac.in', 'tanvi.g@alumni.example.org', 'JOB', 'Product', 4,
              'Preparing for Associate Product Manager interviews in January and need structured feedback on product sense cases and metric prioritization.'),
+            ('keerthana@ds.study.iitm.ac.in', 'siddharth.p@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 4,
+             'Planning US & European Ph.D. and MS-by-research applications in ML and need feedback on faculty outreach emails and research statement framing.'),
+            ('gaurav@ds.study.iitm.ac.in', 'shreya.k@alumni.example.org', 'JOB', 'Product', 3,
+             'Looking to pivot from backend engineering into B2B SaaS product roles and need guidance on UX case studies and product teardowns.'),
+            ('sneha@ds.study.iitm.ac.in', 'karthik.v@alumni.example.org', 'HIGHER_STUDIES', 'Data & ML', 2,
+             'Seeking guidance on framing my deep learning capstone into a production ML benchmark or workshop paper for AI research fellowships.'),
         ]:
             st = students_dict[s_email]
             mn = mentors_dict[m_email]
@@ -661,12 +669,18 @@ class Command(BaseCommand):
                 message=f'{mn.get_full_name()} confirmed availability for request #{req.pk} ({domain}). Ready for final IIC approval.'
             )
 
-        # B) 2 Pending Availability Checks (waiting on mentor response)
+        # B) 5 Pending Availability Checks (waiting on mentor response)
         for s_email, m_email, pathway, domain, days_ago, problem in [
             ('aditya@ds.study.iitm.ac.in', 'neha.s@alumni.example.org', 'JOB', 'Analytics', 3,
              'Looking to transition from my summer analytics internship prep into full-time Business Analyst interviews using SQL case frameworks and dashboards.'),
             ('rishabh@ds.study.iitm.ac.in', 'vikram.r@alumni.example.org', 'JOB', 'Software', 2,
              'Seeking guidance on writing concurrent backend services in Go and cracking problem-solving rounds for product engineering teams.'),
+            ('pallavi@ds.study.iitm.ac.in', 'ishita.a@alumni.example.org', 'JOB', 'Analytics', 2,
+             'Transitioning into quantitative financial risk analytics and need structured mock guidance on time-series modelling and credit risk cases.'),
+            ('mehak@ds.study.iitm.ac.in', 'divya.r@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1,
+             'Preparing for GATE CS and DA alongside final-year IITM BS courses and looking for a realistic weekly revision and mock-test plan.'),
+            ('deepak@ds.study.iitm.ac.in', 'gayatri.n@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1,
+             'Planning management analytics and IIM MBA applications next cycle; seeking feedback on profile storytelling and case-interview readiness.'),
         ]:
             st = students_dict[s_email]
             mn = mentors_dict[m_email]
@@ -714,12 +728,10 @@ class Command(BaseCommand):
             )
             assess_request_priority(req)
 
-        # D) 4 Fresh Requests awaiting IIC review (SUBMITTED / UNDER_REVIEW)
+        # D) 3 Fresh Requests awaiting IIC review (SUBMITTED / UNDER_REVIEW)
         for s_email, pref_email, pathway, domain, days_ago, status, problem in [
             ('abhishek@ds.study.iitm.ac.in', 'rohan.s@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1, 'SUBMITTED',
              'Urgent SOP and university shortlisting review needed before my December 15 graduate application deadline in Germany and Switzerland.'),
-            ('sneha@ds.study.iitm.ac.in', 'ananya.m@alumni.example.org', 'HIGHER_STUDIES', 'Data & ML', 2, 'UNDER_REVIEW',
-             'Seeking guidance on framing my deep learning capstone into a workshop paper and applying for pre-doctoral AI research fellowships.'),
             ('kiran@ds.study.iitm.ac.in', 'nikhil.c@alumni.example.org', 'JOB', 'Software', 1, 'SUBMITTED',
              'Want guidance on containerizing backend APIs, learning CI/CD workflows, and preparing for junior software / DevOps roles.'),
             ('riya@ds.study.iitm.ac.in', 'neha.s@alumni.example.org', 'JOB', 'Analytics', 0, 'SUBMITTED',
