@@ -49,6 +49,99 @@ def upcoming_meetings(pairs, limit=5):
         return []
 
 
+def _student_recent_activity(user, reqs, active):
+    items = []
+    for r in reqs[:3]:
+        items.append({
+            'id': f'req-{r.pk}',
+            'event': 'SUBMITTED',
+            'label': f'Mentoring request ({r.domain})',
+            'actor_role': 'STUDENT',
+            'note': f'Status: {r.get_status_display()}',
+            'created_at': r.submitted_at.isoformat(),
+        })
+    if active:
+        items.append({
+            'id': f'pair-{active.pk}',
+            'event': 'MATCH_APPROVED',
+            'label': 'Mentorship approved by IIC',
+            'actor_role': 'ADMIN',
+            'note': f'Paired with {active.mentor.get_full_name() or "verified mentor"}.',
+            'created_at': active.started_at.isoformat(),
+        })
+        for g in active.goals.filter(completed=True, completed_at__isnull=False)[:2]:
+            items.append({
+                'id': f'goal-{g.pk}',
+                'event': 'GOAL_COMPLETED',
+                'label': 'Shared goal completed',
+                'actor_role': 'STUDENT',
+                'note': g.title,
+                'created_at': g.completed_at.isoformat(),
+            })
+        for m in active.meetings.filter(status='HELD')[:2]:
+            items.append({
+                'id': f'mtg-{m.pk}',
+                'event': 'MEETING_HELD',
+                'label': f'Session held ({m.duration_minutes} min)',
+                'actor_role': 'MENTOR' if m.mentor_confirmed else 'STUDENT',
+                'note': 'Confirmed in workspace' if m.mentor_confirmed else 'Logged in workspace',
+                'created_at': f'{m.session_date.isoformat()}T12:00:00+05:30',
+            })
+        for o in active.outcomes.all()[:2]:
+            items.append({
+                'id': f'out-{o.pk}',
+                'event': 'OUTCOME_RECORDED',
+                'label': o.get_kind_display(),
+                'actor_role': 'STUDENT',
+                'note': o.note or 'Milestone achieved',
+                'created_at': f'{o.achieved_on.isoformat()}T12:00:00+05:30',
+            })
+    items.sort(key=lambda x: x['created_at'], reverse=True)
+    return items[:6]
+
+
+def _mentor_recent_activity(user, checks, active):
+    items = []
+    for c in checks[:2]:
+        items.append({
+            'id': f'chk-{c.pk}',
+            'event': 'AVAILABILITY_SENT',
+            'label': f'Availability requested ({c.request.domain})',
+            'actor_role': 'ADMIN',
+            'note': 'Please respond before the 7-day window closes.',
+            'created_at': c.sent_at.isoformat(),
+        })
+    if active:
+        items.append({
+            'id': f'pair-{active.pk}',
+            'event': 'MATCH_APPROVED',
+            'label': 'Mentorship started',
+            'actor_role': 'ADMIN',
+            'note': f'Mentee: {active.student.get_full_name() or "IITM BS student"} ({active.request.domain}).',
+            'created_at': active.started_at.isoformat(),
+        })
+        for m in active.meetings.filter(status='HELD')[:3]:
+            items.append({
+                'id': f'mtg-{m.pk}',
+                'event': 'MEETING_HELD',
+                'label': f'Session held ({m.duration_minutes} min)',
+                'actor_role': 'MENTOR' if m.mentor_confirmed else 'STUDENT',
+                'note': 'Confirmed' if m.mentor_confirmed else 'Awaiting confirmation',
+                'created_at': f'{m.session_date.isoformat()}T12:00:00+05:30',
+            })
+        for g in active.goals.filter(completed=True, completed_at__isnull=False)[:2]:
+            items.append({
+                'id': f'goal-{g.pk}',
+                'event': 'GOAL_COMPLETED',
+                'label': 'Mentee goal completed',
+                'actor_role': 'STUDENT',
+                'note': g.title,
+                'created_at': g.completed_at.isoformat(),
+            })
+    items.sort(key=lambda x: x['created_at'], reverse=True)
+    return items[:6]
+
+
 def student_dashboard(request, user):
     ctx = {'request': request}
     profile = getattr(user, 'student_profile', None)
@@ -58,13 +151,7 @@ def student_dashboard(request, user):
     active = pair_queryset().filter(student=user, status='ACTIVE').first()
     goals = list(active.goals.all()) if active else []
     upcoming = upcoming_meetings([active]) if active else []
-    history = []
-    if ActivityStatusHistory and HistorySerializer:
-        try:
-            h_qs = ActivityStatusHistory.objects.filter(request__student=user, visible_to_student=True).order_by('-created_at')[:6]
-            history = HistorySerializer(h_qs, many=True).data
-        except Exception:
-            history = []
+    history = _student_recent_activity(user, reqs, active)
     tasks, steps = [], []
     if approval == 'PENDING':
         steps.append({'title': 'Registration awaiting IIC approval', 'detail': 'You can request a mentor once IIC verifies your academic details.', 'link': '/profile'})
@@ -132,13 +219,7 @@ def mentor_dashboard(request, user):
         tasks.append(task('calendar', 'Connect Google Calendar to schedule meetings', '/mentor/calendar'))
     if profile and not profile.is_verified:
         tasks.append(task('verification', 'Your profile is awaiting IIC verification', '/profile', tone='warning'))
-    history = []
-    if ActivityStatusHistory and HistorySerializer:
-        try:
-            h_qs = ActivityStatusHistory.objects.filter(mentorship__mentor=user).order_by('-created_at')[:6]
-            history = HistorySerializer(h_qs, many=True).data
-        except Exception:
-            history = []
+    history = _mentor_recent_activity(user, list(checks), active)
     return {
         'role': 'MENTOR',
         'availability': {'is_available': bool(profile and profile.is_available), 'is_verified': bool(profile and profile.is_verified),

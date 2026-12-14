@@ -520,13 +520,23 @@ class Command(BaseCommand):
                 False
             ),
             (
-                'tushar@ds.study.iitm.ac.in', 'pranav.t@alumni.example.org', 'VENTURE', 'Product', 22,
+                'tushar@ds.study.iitm.ac.in', 'pranav.t@alumni.example.org', 'VENTURE', 'Product', 10,
                 'Building a hyperlocal campus skill-exchange MVP with three classmates and looking for guidance on user discovery and pricing.',
-                [('Interview 15 target student users before writing code', True, 9),
+                [('Interview 15 target student users before writing code', True, 5),
                  ('Ship narrow MVP landing workflow & measure retention', False, None)],
-                [19, 7],
-                None,
+                [8, 2],
+                (Outcome.Kind.VENTURE, 1, 'Onboarded 40 active beta users across IITM BS study groups'),
                 'Great early customer conversations; narrowing MVP scope to avoid overbuilding.',
+                False
+            ),
+            (
+                'vignesh@ds.study.iitm.ac.in', 'nikhil.c@alumni.example.org', 'JOB', 'Software', 5,
+                'Looking for practical SRE mentoring on Kubernetes cluster observability, Terraform state isolation, and CI pipelines.',
+                [('Provision reproducible staging cluster with Terraform', False, None),
+                 ('Instrument Prometheus & Grafana latency dashboards', False, None)],
+                [3],
+                None,
+                'Kickoff session aligned infrastructure goals and weekly lab deliverables.',
                 False
             ),
             (
@@ -590,6 +600,13 @@ class Command(BaseCommand):
                     kind=Feedback.Kind.PROGRESS, text=fb_note
                 )
                 set_created_at(Feedback, fb.pk, make_dt(today - timedelta(days=5)))
+                if s_email == 'hemant@ds.study.iitm.ac.in':
+                    fb_mn = Feedback.objects.create(
+                        mentorship=pair, author=mn,
+                        kind=Feedback.Kind.PROGRESS,
+                        text='Strong progress on ML pipeline refactoring and unit tests; moving into mock interview preparation next.'
+                    )
+                    set_created_at(Feedback, fb_mn.pk, make_dt(today - timedelta(days=4)))
 
             if outcome_info:
                 o_kind, o_ago, o_note = outcome_info
@@ -635,7 +652,7 @@ class Command(BaseCommand):
             chk = AvailabilityCheck.objects.create(
                 request=req, mentor=mn, status='CONFIRMED',
                 sent_at=sub_dt + timedelta(days=1),
-                expires_at=timezone.now() + timedelta(days=5),
+                expires_at=timezone.now() + timedelta(days=30),
                 responded_at=sub_dt + timedelta(days=2),
             )
             assess_request_priority(req)
@@ -663,7 +680,7 @@ class Command(BaseCommand):
             AvailabilityCheck.objects.create(
                 request=req, mentor=mn, status='PENDING',
                 sent_at=sub_dt + timedelta(days=1),
-                expires_at=timezone.now() + timedelta(days=6),
+                expires_at=timezone.now() + timedelta(days=30),
             )
             assess_request_priority(req)
             Notification.objects.create(
