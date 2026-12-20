@@ -1,0 +1,33 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.4, pytest-8.3.5, pluggy-1.5.0 -- C:\Users\payal\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+django: version: 6.1.3, settings: config.settings (from ini)
+rootdir: C:\Users\payal\Downloads\SE-SEP2026-Team-027-main-final\backend\reports\test_cases
+configfile: pytest_2.ini
+plugins: anyio-4.7.0, django-4.14.0
+collecting ... collected 15 items
+
+test_api_2.py::AccountsAPISet2Tests::test_activation_rejects_tampered_token PASSED [  6%]
+test_api_2.py::AccountsAPISet2Tests::test_activation_token_cannot_be_replayed PASSED [ 13%]
+test_api_2.py::AccountsAPISet2Tests::test_admin_can_hide_mentor_from_directory PASSED [ 20%]
+test_api_2.py::AccountsAPISet2Tests::test_availability_requires_json_boolean PASSED [ 26%]
+test_api_2.py::AccountsAPISet2Tests::test_directory_combines_search_and_filters PASSED [ 33%]
+test_api_2.py::AccountsAPISet2Tests::test_directory_detail_omits_private_fields PASSED [ 40%]
+test_api_2.py::AccountsAPISet2Tests::test_directory_excludes_ineligible_mentors PASSED [ 46%]
+test_api_2.py::AccountsAPISet2Tests::test_directory_facets_trim_and_deduplicate_skills PASSED [ 53%]
+test_api_2.py::AccountsAPISet2Tests::test_invited_mentor_activates_and_logs_in PASSED [ 60%]
+test_api_2.py::AccountsAPISet2Tests::test_mentor_cannot_edit_administrative_fields PASSED [ 66%]
+test_api_2.py::AccountsAPISet2Tests::test_mentor_experience_outside_bounds_is_rejected PASSED [ 73%]
+test_api_2.py::AccountsAPISet2Tests::test_mentor_updates_professional_profile PASSED [ 80%]
+test_api_2.py::AccountsAPISet2Tests::test_pending_student_cannot_browse_directory PASSED [ 86%]
+test_api_2.py::AccountsAPISet2Tests::test_unverified_mentor_cannot_change_availability PASSED [ 93%]
+test_api_2.py::AccountsAPISet2Tests::test_verified_mentor_toggles_availability PASSED [100%]
+
+============================== warnings summary ===============================
+test_api_2.py::AccountsAPISet2Tests::test_activation_rejects_tampered_token
+  C:\Users\payal\AppData\Local\Programs\Python\Python312\Lib\unittest\case.py:116: RemovedInDjango2028Warning: The EMAIL_BACKEND setting is deprecated. Migrate to MAILERS before Django 2028.
+    result = enter(cm)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\payal\Downloads\SE-SEP2026-Team-027-main-final\backend\reports\test_cases\results_2.xml -
+======================== 15 passed, 1 warning in 2.52s ========================

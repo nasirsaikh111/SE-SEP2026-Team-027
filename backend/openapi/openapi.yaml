@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
-  title: Sangam API (Milestone 3, Sprint 1)
-  version: 1.3.0
+  title: Sangam API (Milestone 4, Sprint 2)
+  version: 1.4.0
   description: |
     REST API of **Sangam**, the IITM BS student mentoring and career support platform (Team 027).
-    Django REST Framework backend; all paths are under `/api/v1`. 79 operations. Every endpoint needs a JWT bearer token
+    Django REST Framework backend; all paths are under `/api/v1`. 86 operations. Every endpoint needs a JWT bearer token
     (`Authorization: Bearer <access>`) unless marked otherwise.
 
     **Roles:** STUDENT (primary user; Degree level), MENTOR (alumni volunteer, secondary), ADMIN (IIC / Placement Cell, tertiary).
@@ -20,8 +20,30 @@ info:
     401 only for a wrong password at /auth/token/; 404 unknown id; 405 unsupported method; 422 invalid AI parameter
     (`detail`, `field`); 429 rate limit; 503 AI provider timeout.
 
-    **Known issues** found by testing and code review are noted in the affected operations ("Known issue (Sprint 2)") and listed in the
-    Milestone 3 report.
+    **Known issues** found by testing and code review are noted in the affected operations ("Known issue (Milestone 5)") and listed in the
+    Milestone 4 report.
+
+    **Sprint 2 (Milestone 4) changes:** Ask Sangam (`POST /assistant/chat/`, alias `/ai/chat/`) now sends every published help article for the
+    user's role to the Gemini API in one prompt; BM25 retrieval was removed (TA Session 3). Four guardrails run around the call (decision
+    refusal and domain check before Gemini, prompt rules inside it, OUT_OF_SCOPE and source-id check on the reply). Mentor suggestions keep
+    the hybrid matcher (all-MiniLM-L6-v2 + rules) after a comparison of six embedding models. Request priority is a transparent points rubric.
+    New paths: the public `GET /public/stats/` for the landing page (TA Session 4), and IIC aliases
+    `/admin/requests/{id}/transition/`, `/admin/requests/{id}/assess/`, `/admin/requests/{id}/priority/` and `/admin/mentorships/{id}/reassign/`
+    so the IIC screens' calls resolve; `PATCH /auth/me/` for name editing. Validation added for the mentor-activation password (TC-25),
+    request status changes, meeting dates and lengths, reassignment and help articles.
+    Request and mentorship detail now return a timeline; requests show the stored AI priority to the IIC; mentorships carry `closure_type`;
+    alerts carry names and dates and accept `include_resolved`; list filters accept comma-separated statuses. All paths and methods match the
+    Django URL configuration exactly.
+
+    **Integrated GenAI and external APIs (used inside the operations below, not called by clients directly):**
+
+    | API / model | Used by | Fallback |
+    |---|---|---|
+    | Google Gemini API (`google-genai`) | `/assistant/chat/` and `/ai/chat/` (always Gemini); match-reason wording and meeting-summary drafts when `AI_PROVIDER=gemini` | Fixed "unavailable" message; extractive summary draft |
+    | sentence-transformers `all-MiniLM-L6-v2` (local) | Semantic score in `GET /requests/{id}/suggestions/` | Rules-only matcher (`rule_based_v1`) |
+    | Ollama (local LLM, optional) | Same non-chat uses as Gemini when `AI_PROVIDER=ollama` | As above |
+    | Supabase Postgres | Production database | SQLite locally and in tests |
+    | Google Calendar API | Planned for `/calendar/` endpoints (placeholders today) | Meetings are saved without calendar events |
 
     **User-story mapping.** Each operation lists its stories in `x-user-stories` and at the end of its description.
     Numbers are the user stories of the Milestone 1 report; NEW-n are stories added after the IIC meeting.
@@ -52,6 +74,7 @@ info:
     | NEW-5 | End a mentorship |
     | NEW-6 | Audit history and moderation |
     | NEW-7 | Ask Sangam help assistant and its help articles |
+    | NEW-8 | Public landing page explaining Sangam and its stakeholders (TA Session 4) |
 servers:
 - url: http://127.0.0.1:8000/api/v1
 security:
@@ -67,16 +90,92 @@ tags:
 - name: Feedback & outcomes
 - name: Notifications
 - name: IIC - monitoring
-- name: Sprint 1 - Matching
-- name: Sprint 1 - Priority
-- name: Sprint 1 - Assistant
-- name: Sprint 2 - Summaries
-- name: Sprint 2 - Insights
+- name: AI - Matching
+- name: AI - Priority
+- name: AI - Assistant
+- name: AI - Summaries
+- name: AI - Insights
 - name: Health
 - name: Dashboard
 - name: Mentor directory
 - name: Calendar
+- name: Public
 paths:
+  /public/stats/:
+    get:
+      tags:
+      - Public
+      operationId: publicStats
+      summary: Public landing-page statistics and featured verified mentors (no login)
+      description: 'Anonymous access (no token). Used by the public landing page added after TA Session 4. Returns aggregate counts (verified
+        mentors, approved students, mentorships, active mentorships, meetings held, outcomes), verified mentors per domain, and up to
+        six featured verified, discoverable mentors (name, current role, company, domain, specialty, experience, up to four skills, graduation
+        year). No emails, phone numbers or student data are returned. **Review note (Milestone 5):** featured mentor names and companies
+        are visible without login; confirm with the IIC that this is acceptable, since the mentor directory itself is limited to approved
+        students.
+
+
+        **User stories:** NEW-8 Public landing page explaining Sangam and its stakeholders'
+      security: []
+      x-user-stories:
+      - NEW-8
+      responses:
+        '200':
+          description: Aggregate statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified_mentors:
+                    type: integer
+                  approved_students:
+                    type: integer
+                  mentorships_total:
+                    type: integer
+                  active_mentorships:
+                    type: integer
+                  meetings_held:
+                    type: integer
+                  outcomes_recorded:
+                    type: integer
+                  domains:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        domain:
+                          type: string
+                        mentors:
+                          type: integer
+                  featured_mentors:
+                    type: array
+                    maxItems: 6
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        name:
+                          type: string
+                        current_role:
+                          type: string
+                        company:
+                          type: string
+                        domain:
+                          type: string
+                        specialty:
+                          type: string
+                        experience_years:
+                          type: integer
+                        skills:
+                          type: array
+                          maxItems: 4
+                          items:
+                            type: string
+                        graduation_year:
+                          type: integer
+                          nullable: true
   /auth/me/:
     get:
       tags:
@@ -84,7 +183,7 @@ paths:
       operationId: getCurrentUser
       summary: Current user, role and (for students) approval status
       description: |-
-        Drives role-based routing and shows the student's approval status. Only GET is supported; the frontend profile page sends PATCH /auth/me/, which returns 405.
+        Drives role-based routing and shows the student's approval status.
 
         **User stories:** NEW-1 Student registration and IIC approval; 1.4 Track request status, dashboard and notifications
       x-user-stories:
@@ -97,6 +196,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Me'
+        '403':
+          $ref: '#/components/responses/NotAuthenticated'
+    patch:
+      tags:
+      - Auth & accounts
+      operationId: updateCurrentUserName
+      summary: Any logged-in user edits their first and last name (added in Sprint 2)
+      description: |-
+        Only `first_name` (required if sent, max 150 characters) and `last_name` (max 150) can change; other fields are ignored.
+        Returns the updated current user. Used by the profile page.
+
+        **User stories:** 1.4 Track request status, dashboard and notifications; 2.1 Mentor keeps profile details up to date
+      x-user-stories:
+      - '1.4'
+      - '2.1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first_name:
+                  type: string
+                  maxLength: 150
+                last_name:
+                  type: string
+                  maxLength: 150
+            example:
+              first_name: Arjun
+              last_name: Kumar
+      responses:
+        '200':
+          description: Updated current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          description: Empty or too long name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldErrors'
         '403':
           $ref: '#/components/responses/NotAuthenticated'
   /auth/mentor/activate/:
@@ -144,7 +287,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/FieldErrors'
       description: |-
-        **Known issue (Sprint 2):** a weak password (e.g. "123") returns HTTP 500 instead of 400, because Django's password validator error is not converted to a DRF validation error (accounts test TC-25).
+        A missing or weak password (e.g. "123") returns 400 with the password-validator messages under `password`
+        (TC-25, fixed in Sprint 2).
 
         **User stories:** 3.3 IIC mentor repository and verification
   /auth/register/:
@@ -550,9 +694,9 @@ paths:
       tags:
       - IIC - mentor repository
       operationId: importMentors
-      summary: IIC bulk-imports mentors from the alumni call (Sprint 1 placeholder)
+      summary: IIC bulk-imports mentors from the alumni call (placeholder)
       description: |-
-        **Sprint 1 placeholder:** returns imported 0 for any input. CSV import is planned for Sprint 2.
+        **Placeholder:** returns imported 0 for any input. CSV import is planned for Milestone 5.
 
         **User stories:** 3.3 IIC mentor repository and verification
       x-user-stories:
@@ -1288,11 +1432,12 @@ paths:
       tags:
       - Mentorships
       operationId: scheduleMeeting
-      summary: Student or mentor schedules a meeting (calendar invite planned for Sprint 2)
+      summary: Student or mentor schedules a meeting (calendar invite planned for Milestone 5)
       description: |-
-        Creates a meeting record and logs MEETING_SCHEDULED. **Known issues (Sprint 2):** duration is not validated
-        (900 minutes is accepted; a non-number causes HTTP 500), and the meeting is stored as HELD
-        instead of a scheduled state.
+        Creates a meeting record and logs MEETING_SCHEDULED. `session_date` (or `date`) must be YYYY-MM-DD; the length comes
+        from `duration_minutes` or from `start_time`/`end_time` (HH:MM) and must be 1–720 minutes, otherwise 400 (validated in Sprint 2).
+        **Known issues (Milestone 5):** the meeting is stored as HELD instead of a scheduled state, past dates are accepted, and
+        overlapping meetings are not detected, and the other person is not notified (Sprint 2 tests KAN-93-05, -06, -08, KAN-94-32).
 
         **User stories:** 4.2 Meetings: log, schedule, confirm (date and length only)
       x-user-stories:
@@ -1335,7 +1480,7 @@ paths:
   /mentorships/{id}/meetings/{mid}/summary/:
     post:
       tags:
-      - Sprint 2 - Summaries
+      - AI - Summaries
       summary: Draft summary and action items from the mentor's own notes (KAN-57)
       description: |-
         Mentor of this mentorship only. PII is stripped and input capped at 2,000 words before the LLM call (prompt `summary_v1`,
@@ -1384,7 +1529,7 @@ paths:
   /mentorships/{id}/meetings/{mid}/summary/confirm/:
     post:
       tags:
-      - Sprint 2 - Summaries
+      - AI - Summaries
       summary: Confirm (save) a user-edited summary
       description: |-
         Saves only if `SANGAM_STORE_AI_SUMMARIES=1` (pending team/TA decision; default off → returns stored=false and keeps nothing).
@@ -1517,11 +1662,11 @@ paths:
       tags:
       - IIC - monitoring
       operationId: reassignMentorship
-      summary: IIC closes the current pair and sends the request back to review so a new mentor can be found
+      summary: IIC closes the current pair and puts the request back on the waiting list so a new mentor can be found
       description: |-
-        Used after a change-of-mentor request. Sets the pair to CLOSED with the reason and the request to UNDER_REVIEW;
-        logs MENTORSHIP_REASSIGNED. **Known issue (Sprint 2):** reason is not required and a closed pair can be reassigned.
-        The frontend calls `/admin/mentorships/{id}/reassign/`, which does not exist (404).
+        Used after a change-of-mentor request. A reason is required and only an ACTIVE pair can be reassigned (otherwise 400).
+        Sets the pair to CLOSED ("Reassigned: <reason>") and the request to WAITING, logs MENTORSHIP_REASSIGNED and notifies
+        the student and the mentor. The IIC screens use the alias `/admin/mentorships/{id}/reassign/`.
 
         **User stories:** NEW-4 Change-of-mentor request and reassignment; NEW-6 Audit history and moderation
       x-user-stories:
@@ -1540,11 +1685,63 @@ paths:
                   type: string
       responses:
         '200':
-          description: The request, now UNDER_REVIEW
+          description: The request, now WAITING
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MentoringRequest'
+        '400':
+          description: Missing reason, or the mentorship is not active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldErrors'
+        '403':
+          $ref: '#/components/responses/ForbiddenIIC'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/mentorships/{id}/reassign/:
+    post:
+      tags:
+      - IIC - monitoring
+      operationId: reassignMentorship_admin_alias
+      summary: IIC closes the current pair and puts the request back on the waiting list so a new mentor can be found (IIC alias)
+      description: '**Alias of POST /mentorships/{id}/reassign/** (same view and rules), added in Sprint 2 for the IIC screens. Used after
+        a change-of-mentor request. A reason is required and only an ACTIVE pair can be reassigned (otherwise 400).
+
+        Sets the pair to CLOSED ("Reassigned: <reason>") and the request to WAITING, logs MENTORSHIP_REASSIGNED and notifies
+
+        the student and the mentor. The IIC screens use the alias `/admin/mentorships/{id}/reassign/`.
+
+
+        **User stories:** NEW-4 Change-of-mentor request and reassignment; NEW-6 Audit history and moderation'
+      x-user-stories:
+      - NEW-4
+      - NEW-6
+      parameters:
+      - $ref: '#/components/parameters/MentorshipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: The request, now WAITING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentoringRequest'
+        '400':
+          description: Missing reason, or the mentorship is not active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldErrors'
         '403':
           $ref: '#/components/responses/ForbiddenIIC'
         '404':
@@ -1629,6 +1826,8 @@ paths:
       description: |-
         Pathway, domain, background and a problem statement of at least 80 characters, plus an optional `preferred_mentor` chosen from the directory. A preference never creates a mentorship: the IIC still checks availability and approves the match. Only one open request (SUBMITTED, UNDER_REVIEW or WAITING) is allowed, and none while the student has an active mentorship.
 
+        **Known issue (Milestone 5):** the student gets no confirmation notification when the request is created (Sprint 2 test KAN-94-30).
+
         **User stories:** 1.1 Record mentoring need; 1.3 Submit a mentoring request with an optional preferred mentor (one open request)
       x-user-stories:
       - '1.1'
@@ -1710,12 +1909,52 @@ paths:
       tags:
       - IIC - matching
       operationId: assessRequest
-      summary: IIC asks for a triage priority for a request (Sprint 1 placeholder)
+      summary: IIC asks for a triage priority for a request (placeholder)
       description: |-
-        **Sprint 1 placeholder:** always returns MEDIUM. The real AI priority is GET /requests/{id}/priority/.
-        The frontend calls `/admin/requests/{id}/assess/`, which does not exist (404).
+        **Placeholder:** always returns MEDIUM. The real AI priority is GET /requests/{id}/priority/.
 
         **User stories:** NEW-2 IIC request queue, waiting list and prioritisation
+      x-user-stories:
+      - NEW-2
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Priority
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggested:
+                    type: string
+                    enum:
+                    - LOW
+                    - MEDIUM
+                    - HIGH
+                  reason:
+                    type: string
+                  effective:
+                    type: string
+                    enum:
+                    - LOW
+                    - MEDIUM
+                    - HIGH
+        '403':
+          $ref: '#/components/responses/ForbiddenIIC'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/requests/{id}/assess/:
+    post:
+      tags:
+      - IIC - matching
+      operationId: assessRequest_admin_alias
+      summary: IIC asks for a triage priority for a request (placeholder) (IIC alias)
+      description: '**Alias of POST /requests/{id}/assess/** (same view and rules), added in Sprint 2 so the IIC screens resolve. **Placeholder:**
+        always returns MEDIUM. The real AI priority is GET /requests/{id}/priority/.
+
+
+        **User stories:** NEW-2 IIC request queue, waiting list and prioritisation'
       x-user-stories:
       - NEW-2
       parameters:
@@ -1749,7 +1988,7 @@ paths:
   /requests/{id}/priority/:
     get:
       tags:
-      - Sprint 1 - Priority
+      - AI - Priority
       summary: Advisory priority for a request
       description: |-
         IIC only. Creates an assessment if none exists (or `refresh=1`). Algorithm `priority_points_v1`. NEW-2 (IIC request queue, waiting list and prioritisation).
@@ -1780,12 +2019,11 @@ paths:
       operationId: get_requests_id_priority
     patch:
       tags:
-      - Sprint 1 - Priority
+      - AI - Priority
       summary: IIC override of the AI priority
       description: |-
         Stores override_priority, override_reason, overridden_by; written to the audit log. NEW-2 (IIC request queue, waiting list and prioritisation).
 
-        The frontend sends this to `/admin/requests/{id}/priority/`, which does not exist (404).
 
         **User stories:** NEW-2 IIC request queue, waiting list and prioritisation; NEW-6 Audit history and moderation
       parameters:
@@ -1826,10 +2064,92 @@ paths:
       - NEW-2
       - NEW-6
       operationId: patch_requests_id_priority
+  /admin/requests/{id}/priority/:
+    get:
+      tags:
+      - AI - Priority
+      summary: Advisory priority for a request (IIC alias)
+      description: '**Alias of GET /requests/{id}/priority/** (same view and rules), added in Sprint 2 so the IIC screens resolve. IIC
+        only. Creates an assessment if none exists (or `refresh=1`). Algorithm `priority_points_v1`. NEW-2 (IIC request queue, waiting
+        list and prioritisation).
+
+
+        **User stories:** NEW-2 IIC request queue, waiting list and prioritisation'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: refresh
+        in: query
+        schema:
+          type: string
+          enum:
+          - '0'
+          - '1'
+      responses:
+        '200':
+          description: Assessment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriorityAssessment'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-user-stories:
+      - NEW-2
+      operationId: get_requests_id_priority_admin_alias
+    patch:
+      tags:
+      - AI - Priority
+      summary: IIC override of the AI priority (IIC alias)
+      description: '**Alias of PATCH /requests/{id}/priority/** (same view and rules), added in Sprint 2 so the IIC screens resolve. Stores
+        override_priority, override_reason, overridden_by; written to the audit log. NEW-2 (IIC request queue, waiting list and prioritisation).
+
+
+
+        **User stories:** NEW-2 IIC request queue, waiting list and prioritisation; NEW-6 Audit history and moderation'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - override_priority
+              - override_reason
+              properties:
+                override_priority:
+                  type: string
+                  enum:
+                  - HIGH
+                  - MEDIUM
+                  - LOW
+                override_reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Updated assessment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriorityAssessment'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-user-stories:
+      - NEW-2
+      - NEW-6
+      operationId: patch_requests_id_priority_admin_alias
   /requests/{id}/suggestions/:
     get:
       tags:
-      - Sprint 1 - Matching
+      - AI - Matching
       summary: Ranked mentor suggestions for a request (KAN-46)
       description: |-
         IIC only. Hard filters: verified, available, discoverable, not in an active mentorship, no pending availability check
@@ -1896,10 +2216,62 @@ paths:
       summary: IIC moves a request to another status (e.g. WAITING when no mentor is free) with an optional note
       description: |-
         Writes REQUEST_STATUS_UPDATED to the audit log. Intended values: SUBMITTED, UNDER_REVIEW, WAITING, CLOSED.
-        **Known issue (Sprint 2):** the value of `to_status` is not validated, so any string is saved.
-        The frontend calls `/admin/requests/{id}/transition/`, which does not exist (404).
+        `to_status` must be a valid request status other than MATCHED (matching goes through availability approval); matched,
+        withdrawn or closed requests cannot move; closing needs a `note` (or `reason`). Closing or withdrawing expires pending
+        availability checks. Invalid input returns 400 (validated in Sprint 2).
 
         **User stories:** NEW-2 IIC request queue, waiting list and prioritisation; NEW-6 Audit history and moderation
+      x-user-stories:
+      - NEW-2
+      - NEW-6
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - to_status
+              properties:
+                to_status:
+                  type: string
+                  enum:
+                  - SUBMITTED
+                  - UNDER_REVIEW
+                  - WAITING
+                  - CLOSED
+                note:
+                  type: string
+      responses:
+        '200':
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentoringRequest'
+        '403':
+          $ref: '#/components/responses/ForbiddenIIC'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/requests/{id}/transition/:
+    post:
+      tags:
+      - IIC - matching
+      operationId: transitionRequest_admin_alias
+      summary: IIC moves a request to another status (e.g. WAITING when no mentor is free) with an optional note (IIC alias)
+      description: '**Alias of POST /requests/{id}/transition/** (same view and rules), added in Sprint 2 so the IIC screens resolve.
+        Writes REQUEST_STATUS_UPDATED to the audit log. Intended values: SUBMITTED, UNDER_REVIEW, WAITING, CLOSED.
+
+        `to_status` must be a valid request status other than MATCHED (matching goes through availability approval); matched,
+
+        withdrawn or closed requests cannot move; closing needs a `note` (or `reason`). Closing or withdrawing expires pending
+
+        availability checks. Invalid input returns 400 (validated in Sprint 2).
+
+
+        **User stories:** NEW-2 IIC request queue, waiting list and prioritisation; NEW-6 Audit history and moderation'
       x-user-stories:
       - NEW-2
       - NEW-6
@@ -2436,7 +2808,8 @@ paths:
       operationId: rescheduleMeeting
       summary: Change the date or length of a meeting
       description: |-
-        **Known issue (Sprint 2):** duration is not range-checked and a non-number causes HTTP 500.
+        Same date and length rules as scheduling (YYYY-MM-DD; 1–720 minutes, or start/end times); invalid values return 400
+        (validated in Sprint 2).
 
         **User stories:** 4.2 Meetings: log, schedule, confirm (date and length only)
       x-user-stories:
@@ -2479,12 +2852,12 @@ paths:
       tags:
       - Calendar
       operationId: connectCalendar
-      summary: Start Google Calendar connection (Sprint 1 placeholder; returns an empty authorization URL)
+      summary: Start Google Calendar connection (placeholder; returns an empty authorization URL)
       x-user-stories:
       - '4.2'
       responses:
         '200':
-          description: OAuth authorization URL (empty until Sprint 2)
+          description: OAuth authorization URL (empty until calendar sync is switched on)
           content:
             application/json:
               schema:
@@ -2500,7 +2873,7 @@ paths:
       tags:
       - Calendar
       operationId: disconnectCalendar
-      summary: Disconnect Google Calendar (Sprint 1 placeholder)
+      summary: Disconnect Google Calendar (placeholder)
       x-user-stories:
       - '4.2'
       responses:
@@ -2518,7 +2891,7 @@ paths:
       tags:
       - Calendar
       operationId: getCalendarStatus
-      summary: Google Calendar connection status (Sprint 1 placeholder; always DISCONNECTED)
+      summary: Google Calendar connection status (placeholder; always DISCONNECTED)
       x-user-stories:
       - '4.2'
       responses:
@@ -2616,7 +2989,7 @@ paths:
   /admin/insights/:
     get:
       tags:
-      - Sprint 2 - Insights
+      - AI - Insights
       summary: Participation and effectiveness metrics (aggregates only, KAN-58)
       description: |-
         IIC only. Counts and rates, never chat or note content. Also keeps the Milestone-2 keys. 5.4 (Programme insights for the IIC).
@@ -2637,7 +3010,7 @@ paths:
   /admin/insights/at-risk/:
     get:
       tags:
-      - Sprint 2 - Insights
+      - AI - Insights
       summary: Mentorships likely to go quiet (advisory)
       description: |-
         IIC only. Transparent weighted risk score (`dropoff_weighted_v1`, weights fitted on synthetic timelines) on days since last
@@ -2674,6 +3047,12 @@ paths:
       tags:
       - IIC - monitoring
       operationId: listAlerts
+      parameters:
+      - name: include_resolved
+        in: query
+        description: true, 1 or yes also returns resolved alerts (Sprint 2)
+        schema:
+          type: string
       summary: Open alerts (14-day inactivity, overdue fortnightly mentor feedback)
       description: |-
         Created by the daily `check_sangam_alerts` command. Returns a plain list (not the paginated envelope). Resolve with POST /admin/alerts/{id}/resolve/.
@@ -2684,7 +3063,7 @@ paths:
       - NEW-3
       responses:
         '200':
-          description: Up to 100 unresolved alerts
+          description: Up to 100 alerts (unresolved only unless include_resolved)
           content:
             application/json:
               schema:
@@ -2704,6 +3083,19 @@ paths:
                     period_start:
                       type: string
                       format: date
+                    kind_label:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
+                    resolved_at:
+                      type: string
+                      format: date-time
+                      nullable: true
+                    student_name:
+                      type: string
+                    mentor_name:
+                      type: string
         '403':
           $ref: '#/components/responses/ForbiddenIIC'
   /admin/alerts/{id}/resolve/:
@@ -2816,7 +3208,7 @@ paths:
   /ai/chat/:
     post:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: askSangamAlias
       summary: Alias of POST /assistant/chat/
       description: |-
@@ -2904,7 +3296,7 @@ paths:
   /ai/knowledge/:
     get:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: listKnowledgeArticles
       summary: Published help articles for the caller's role (what Ask Sangam answers from)
       x-user-stories:
@@ -2938,7 +3330,7 @@ paths:
   /assistant/chat/:
     post:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       summary: Ask Sangam helpdesk (messages are never stored)
       description: |-
         Any logged-in user. Gemini reads every published KnowledgeArticle for the user's audience and
@@ -2980,7 +3372,7 @@ paths:
   /admin/knowledge/:
     get:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: listKnowledgeArticlesAdmin
       summary: IIC lists all help articles (published and drafts) used by Ask Sangam
       x-user-stories:
@@ -3004,11 +3396,12 @@ paths:
       description: '**User stories:** NEW-7 Ask Sangam help assistant and its help articles'
     post:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: createKnowledgeArticle
       summary: IIC adds a help article; only published articles are used by Ask Sangam
       description: |-
-        **Known issue (Sprint 2):** fields are not validated, so an empty title or an unknown audience is saved.
+        Validated in Sprint 2: title required (max 180 characters), content required (max 20,000), audience one of ALL, STUDENT,
+        MENTOR, ADMIN, is_published a boolean; otherwise 400 with field errors.
 
         **User stories:** NEW-7 Ask Sangam help assistant and its help articles
       x-user-stories:
@@ -3031,7 +3424,7 @@ paths:
   /admin/knowledge/{id}/:
     get:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: getKnowledgeArticle
       summary: IIC reads one help article
       x-user-stories:
@@ -3056,7 +3449,7 @@ paths:
       description: '**User stories:** NEW-7 Ask Sangam help assistant and its help articles'
     patch:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: updateKnowledgeArticle
       summary: IIC edits or publishes a help article
       x-user-stories:
@@ -3087,7 +3480,7 @@ paths:
       description: '**User stories:** NEW-7 Ask Sangam help assistant and its help articles'
     delete:
       tags:
-      - Sprint 1 - Assistant
+      - AI - Assistant
       operationId: deleteKnowledgeArticle
       summary: IIC deletes a help article
       x-user-stories:
@@ -3954,6 +4347,10 @@ components:
           nullable: true
         request_summary:
           type: object
+        closure_type:
+          type: string
+          enum: ['', COMPLETED, REASSIGNED, STUDENT_WITHDREW, MENTOR_UNAVAILABLE]
+          description: Derived from the closing reason for closed pairs (Sprint 2); empty while active
         closing_reason:
           type: string
         progress:
@@ -4023,7 +4420,7 @@ components:
         calendar_event:
           type: object
           nullable: true
-          description: Always null until calendar sync (Sprint 2)
+          description: Always null until calendar sync is switched on
     Feedback:
       type: object
       properties:

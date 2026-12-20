@@ -1,0 +1,322 @@
+[
+  {
+    "id": "KAN-62-13",
+    "jira": "KAN-62",
+    "api": "Send pending request",
+    "inputs": "Approved Student POST requests/ with valid need",
+    "expected_output": "201; status SUBMITTED",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_13_student_sends_pending_request"
+  },
+  {
+    "id": "KAN-62-14",
+    "jira": "KAN-62",
+    "api": "Reject duplicate open request",
+    "inputs": "Student POST same request twice",
+    "expected_output": "201 then 400; one request stored",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_14_duplicate_open_request_rejected"
+  },
+  {
+    "id": "KAN-62-15",
+    "jira": "KAN-62",
+    "api": "Withdraw pending request once",
+    "inputs": "Student POST requests/{id}/withdraw/ twice",
+    "expected_output": "First WITHDRAWN; repeat 400",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_15_student_withdraws_pending_request_once"
+  },
+  {
+    "id": "KAN-62-16",
+    "jira": "KAN-62",
+    "api": "Only owner withdraws",
+    "inputs": "Other student and Mentor POST withdraw/",
+    "expected_output": "403 or 404; original request stays SUBMITTED",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_16_only_owner_student_can_withdraw"
+  },
+  {
+    "id": "KAN-62-17",
+    "jira": "KAN-62",
+    "api": "Only assigned mentor accepts",
+    "inputs": "Student, other mentor, assigned mentor POST availability/{id}/respond/",
+    "expected_output": "403, 403, then 200/CONFIRMED",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_17_only_assigned_mentor_accepts_or_rejects"
+  },
+  {
+    "id": "KAN-62-18",
+    "jira": "KAN-62",
+    "api": "Reject invalid/repeated decisions",
+    "inputs": "Assigned mentor sends INVALID, DECLINED, then CONFIRMED",
+    "expected_output": "400, 200/DECLINED, 400",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_18_invalid_and_repeat_mentor_decisions_rejected"
+  },
+  {
+    "id": "KAN-62-19",
+    "jira": "KAN-62",
+    "api": "Enforce mentor capacity",
+    "inputs": "Admin sends availability for mentor with active mentee",
+    "expected_output": "400; no extra check created",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_19_full_capacity_mentor_cannot_receive_request"
+  },
+  {
+    "id": "KAN-93-01",
+    "jira": "KAN-93",
+    "api": "Active relationship visibility",
+    "inputs": "GET mentorships/{id}/ as Student and Mentor",
+    "expected_output": "200; status ACTIVE for both",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_01_active_relationship_visible_to_participants"
+  },
+  {
+    "id": "KAN-93-02",
+    "jira": "KAN-93",
+    "api": "Pause active relationship",
+    "inputs": "Admin POST admin/mentorships/{id}/pause/ with reason",
+    "expected_output": "200; persisted status PAUSED",
+    "actual_output": "AssertionError: 404 != 200 :",
+    "result": "FAIL",
+    "test": "test_02_pause_active_relationship"
+  },
+  {
+    "id": "KAN-93-03",
+    "jira": "KAN-93",
+    "api": "Close relationship safely",
+    "inputs": "Admin POST close/ without reason, with reason, then repeat",
+    "expected_output": "400, 200/CLOSED, 400",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_03_close_requires_reason_and_blocks_repeat"
+  },
+  {
+    "id": "KAN-93-04",
+    "jira": "KAN-93",
+    "api": "Deny student status change",
+    "inputs": "Student POST admin/mentorships/{id}/close/",
+    "expected_output": "403; status remains ACTIVE",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_04_student_cannot_change_relationship_state"
+  },
+  {
+    "id": "KAN-93-05",
+    "jira": "KAN-93",
+    "api": "Schedule a future session",
+    "inputs": "Student POST meetings/schedule/ with future date and 60 minutes",
+    "expected_output": "201; future date and SCHEDULED status",
+    "actual_output": "AssertionError: 'HELD' != 'SCHEDULED'",
+    "result": "FAIL",
+    "test": "test_05_schedule_future_session_without_marking_held"
+  },
+  {
+    "id": "KAN-93-06",
+    "jira": "KAN-93",
+    "api": "Reject past scheduling",
+    "inputs": "Student POST meetings/schedule/ with yesterday",
+    "expected_output": "400; no meeting created",
+    "actual_output": "AssertionError: 201 != 400 : {'id': 1, 'mentorship': 1, 'session_date': '2026-12-07', 'duration_minutes': 60, 'status': 'HELD', 'logged_by': 1, 'mentor_confirmed': False, 'created_at': '2026-12-08T11:39:04.617498+05:30', 'calendar_event': None}",
+    "result": "FAIL",
+    "test": "test_06_reject_past_session_scheduling"
+  },
+  {
+    "id": "KAN-93-07",
+    "jira": "KAN-93",
+    "api": "Reschedule session",
+    "inputs": "Student POST meetings/{id}/reschedule/ with later date",
+    "expected_output": "200; new date persisted",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_07_reschedule_future_session"
+  },
+  {
+    "id": "KAN-93-08",
+    "jira": "KAN-93",
+    "api": "Reject overlapping sessions",
+    "inputs": "Mentor schedules 10:00-11:00; Student schedules 10:30-11:30",
+    "expected_output": "First 201; second 400; one meeting stored",
+    "actual_output": "AssertionError: 201 != 400 : {'id': 2, 'mentorship': 1, 'session_date': '2026-12-10', 'duration_minutes': 60, 'status': 'HELD', 'logged_by': 1, 'mentor_confirmed': False, 'created_at': '2026-12-08T11:39:04.644495+05:30', 'calendar_event': None}",
+    "result": "FAIL",
+    "test": "test_08_reject_overlapping_mentor_sessions"
+  },
+  {
+    "id": "KAN-93-09",
+    "jira": "KAN-93",
+    "api": "Save session notes",
+    "inputs": "Mentor POST meetings/ with held session and notes",
+    "expected_output": "201; notes returned and persisted",
+    "actual_output": "KeyError: 'notes'",
+    "result": "FAIL",
+    "test": "test_09_session_notes_are_saved_and_returned"
+  },
+  {
+    "id": "KAN-93-10",
+    "jira": "KAN-93",
+    "api": "Block premature feedback",
+    "inputs": "Student POST feedback/ with rating before any held session",
+    "expected_output": "400; no feedback stored",
+    "actual_output": "AssertionError: 201 != 400 : {'id': 1, 'mentorship': 1, 'author': 1, 'kind': 'GENERAL', 'text': 'Helpful advice', 'created_at': '2026-12-08T11:39:04.684597+05:30'}",
+    "result": "FAIL",
+    "test": "test_10_feedback_rejected_before_completed_session"
+  },
+  {
+    "id": "KAN-93-11",
+    "jira": "KAN-93",
+    "api": "Accept completed-session rating",
+    "inputs": "Confirmed held meeting exists; Student POST feedback/ rating 5",
+    "expected_output": "201; rating 5 returned and persisted",
+    "actual_output": "KeyError: 'rating'",
+    "result": "FAIL",
+    "test": "test_11_rating_accepted_after_completed_session"
+  },
+  {
+    "id": "KAN-93-12",
+    "jira": "KAN-93",
+    "api": "Reject invalid ratings",
+    "inputs": "Confirmed held meeting exists; POST ratings 0 and 6",
+    "expected_output": "400 for both",
+    "actual_output": "AssertionError: 201 != 400 : {'id': 1, 'mentorship': 1, 'author': 1, 'kind': 'GENERAL', 'text': 'Helpful advice', 'created_at': '2026-12-08T11:39:04.721534+05:30'}",
+    "result": "FAIL",
+    "test": "test_12_reject_invalid_rating_after_completed_session"
+  },
+  {
+    "id": "KAN-94-20",
+    "jira": "KAN-94",
+    "api": "Audit new request",
+    "inputs": "Approved Student POST requests/",
+    "expected_output": "201; REQUEST_CREATED audit entry",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_20_request_creates_audit_entry"
+  },
+  {
+    "id": "KAN-94-21",
+    "jira": "KAN-94",
+    "api": "Audit withdrawal",
+    "inputs": "Student withdraws own request",
+    "expected_output": "REQUEST_WITHDRAWN audit entry",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_21_withdrawal_creates_status_audit_entry"
+  },
+  {
+    "id": "KAN-94-22",
+    "jira": "KAN-94",
+    "api": "Private mark-as-read",
+    "inputs": "Other user then recipient POST notifications/{id}/read/",
+    "expected_output": "404 then 200; read flag true",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_22_notifications_mark_read_and_are_private"
+  },
+  {
+    "id": "KAN-94-23",
+    "jira": "KAN-94",
+    "api": "Admin-only audit query",
+    "inputs": "Student, Mentor, Admin GET admin/audit/",
+    "expected_output": "403, 403, 200 with results",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_23_admin_only_audit_query"
+  },
+  {
+    "id": "KAN-94-24",
+    "jira": "KAN-94",
+    "api": "Aggregate admin insights",
+    "inputs": "Student and Admin GET admin/insights/",
+    "expected_output": "403 then 200; aggregate_only true, no student email",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_24_admin_insights_aggregate_only"
+  },
+  {
+    "id": "KAN-94-25",
+    "jira": "KAN-94",
+    "api": "Advisory drop-off flags",
+    "inputs": "Student and Admin GET admin/insights/at-risk/?min_level=LOW",
+    "expected_output": "403 then 200; advisory flag, no state change",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_25_dropoff_flags_admin_only_and_advisory"
+  },
+  {
+    "id": "KAN-94-30",
+    "jira": "KAN-94",
+    "api": "Notify on new request",
+    "inputs": "Approved Student POST requests/",
+    "expected_output": "201; student receives notification",
+    "actual_output": "AssertionError: False is not true",
+    "result": "FAIL",
+    "test": "test_30_request_triggers_student_notification"
+  },
+  {
+    "id": "KAN-94-31",
+    "jira": "KAN-94",
+    "api": "Notify on acceptance",
+    "inputs": "Assigned Mentor confirms availability",
+    "expected_output": "200; student receives new notification",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_31_acceptance_triggers_student_notification"
+  },
+  {
+    "id": "KAN-94-32",
+    "jira": "KAN-94",
+    "api": "Notify on upcoming session",
+    "inputs": "Student schedules session two days ahead",
+    "expected_output": "201; mentor receives notification",
+    "actual_output": "AssertionError: 0 not greater than 0",
+    "result": "FAIL",
+    "test": "test_32_upcoming_session_triggers_notification"
+  },
+  {
+    "id": "KAN-95-26",
+    "jira": "KAN-95",
+    "api": "Discard unsaved AI draft",
+    "inputs": "Mentor POST meeting summary notes; do not confirm",
+    "expected_output": "200; stored false; review required; no saved row",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_26_summary_draft_can_be_discarded"
+  },
+  {
+    "id": "KAN-95-27",
+    "jira": "KAN-95",
+    "api": "Save edited AI summary",
+    "inputs": "Mentor POST edited summary to summary/confirm/ with storage enabled",
+    "expected_output": "201; edited text persisted",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_27_edited_summary_saved_only_after_confirmation"
+  },
+  {
+    "id": "KAN-95-28",
+    "jira": "KAN-95",
+    "api": "Graceful LLM timeout",
+    "inputs": "Mock LLM timeout; Mentor POST meeting summary notes",
+    "expected_output": "503 with fallback draft; nothing stored",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_28_llm_timeout_returns_fallback_without_saving"
+  },
+  {
+    "id": "KAN-95-29",
+    "jira": "KAN-95",
+    "api": "Strip PII before LLM call",
+    "inputs": "Mentor summary notes with email and phone; capture mocked prompt",
+    "expected_output": "200; prompt excludes email and phone",
+    "actual_output": "All specified assertions passed.",
+    "result": "PASS",
+    "test": "test_29_pii_removed_before_model_call"
+  }
+]
