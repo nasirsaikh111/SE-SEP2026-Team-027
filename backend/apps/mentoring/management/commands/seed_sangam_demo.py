@@ -172,27 +172,45 @@ STUDENTS = [
 ]
 
 KNOWLEDGE_ARTICLES = [
+    ('Student Registration & Academic Approval', 'ALL',
+     'Students register with their IITM email address (@ds.study.iitm.ac.in), roll number, program level (Degree or Diploma), completed courses, and optional CGPA. '
+     'An IIC administrator reviews and approves academic records before a student can submit mentoring requests; Degree-level approved students are eligible to request a mentor. '
+     'Once approved, academic records are locked; if rejected, students can edit their profile with the feedback shown and resubmit for review.'),
     ('How Mentor Matching Works at Sangam', 'ALL',
-     'Submit one mentoring request describing your career pathway, domain, academic background, and a specific dilemma of at least 80 characters. '
-     'IIC verifies your request, runs advisory skill matching, and sends a 7-day availability check to a suitable verified alumnus before creating any pairing. '
-     'You may indicate a preferred mentor from Discover Mentors, while IIC confirms final capacity and approval.'),
+     'Sangam follows a strict one-to-one mentorship model: each student can have at most one open mentoring request and one active mentorship at a time, and each mentor can guide one active mentee at a time. '
+     'Submit a mentoring request describing your pathway (Job, Higher Studies, Venture, or Unsure), domain, background, and a specific problem statement of at least 80 characters. '
+     'You may optionally nominate a preferred mentor from Discover Mentors, but preferences never bypass IIC review. IIC uses advisory skill matching, sends a 7-day availability check to a verified available mentor, and creates the pairing only after mentor confirmation and final IIC approval.'),
+    ('Shared Goals: Adding, Editing & Completing', 'ALL',
+     'Each active mentorship supports up to three shared goals (slots 1 to 3), each with a title and target date. '
+     'In Meetings & Goals (for students) or Mentorship Workspace (for mentors), either participant can add a goal, check/uncheck a goal to mark it complete, edit a goal title or target date using the pencil edit button, or delete a goal to free up a slot.'),
+    ('Meetings, Confirmation & Google Calendar', 'ALL',
+     'Either the student or mentor can log past meetings with a date, duration (1 to 720 minutes), format (Video, In person, Phone, Text), and outcome (Held, Cancelled, No show). '
+     'Meetings logged by students require mentor confirmation; meetings logged or scheduled by mentors are confirmed automatically. '
+     'Mentors can also schedule, reschedule, or cancel upcoming sessions and connect Google Calendar under Calendar & Meetings to send invites and Google Meet links. Conversation content is never recorded.'),
+    ('Withdrawing Requests & Changing Mentors', 'ALL',
+     'Students can withdraw an open mentoring request (Submitted, Under review, or Waiting) at any time from My Requests, which automatically expires any pending availability checks. '
+     'If an active mentorship is not a good fit, submit feedback under Meetings & Goals / My Mentorship choosing "Ask for a different mentor"; IIC reviews the request and can reassign or close the mentorship so you can be matched again.'),
+    ('Career Outcomes & Private Feedback', 'ALL',
+     'Students record milestone outcomes achieved during mentorship — such as Interview cleared, Internship secured, Job offer, Admission, Venture milestone, or Other — along with the date achieved and a brief note. '
+     'Both students and mentors can submit confidential written feedback to IIC (General, Fortnightly progress update, Ask for a different mentor, or Closing feedback). Sangam does not use star ratings.'),
     ('Privacy & Session Logging Policy', 'ALL',
-     'Sangam is built around strict confidentiality: conversation transcripts, private messages, and Ask Sangam chatbot queries are NEVER persisted in logs or analytics. '
+     'Sangam is built around strict confidentiality: conversation transcripts, private messages, and Ask Sangam queries are NEVER saved in databases, logs, or analytics, and personal details (emails, phones, roll numbers) are stripped before any AI call. '
      'The workspace records only structured milestones — session dates, durations, completion status, shared goals, and career outcomes. '
-     'Student and mentor contact emails are revealed to each other only after formal IIC match approval.'),
+     'Student and mentor email addresses are revealed to each other only after formal IIC match approval.'),
     ('Pathway Compass: Job Placement vs Higher Studies', 'STUDENT',
      'Deciding between full-time roles and graduate school depends on your Degree-level coursework progress, project depth, financial timeline, and research inclination. '
      'For MS abroad (US/Germany), plan SOPs, LORs, and GRE/IELTS at least 6 months ahead of winter deadlines. '
      'For Data & Software roles, prioritize 2 end-to-end deployed projects, SQL/DSA fluency, and mock interviews.'),
-    ('Mentor Handbook: Structuring a 6-Week Cohort', 'MENTOR',
-     'Effective volunteer mentoring thrives on clear boundaries. Agree on 2–3 concrete goals in your first call (e.g., portfolio audit, system design drills, or SOP review), '
-     'meet fortnightly for 45–60 minutes, confirm attendance in the workspace, and send brief fortnightly progress notes to IIC.'),
+    ('Mentor Handbook: Verification, Availability & 6-Week Cohorts', 'MENTOR',
+     'Alumni mentors are invited and verified by IIC against alumni records before appearing in Discover Mentors or receiving availability checks. '
+     'You can toggle your availability off anytime in your profile when busy, and confirm or decline incoming availability requests within 7 days (mentee contact details remain hidden until final IIC approval). '
+     'During an active mentorship, agree on up to 3 concrete goals, meet fortnightly for 45–60 minutes, confirm student-logged meetings, optionally draft AI session summaries (nothing is stored unless you confirm), and send fortnightly progress feedback to IIC.'),
     ('Preparing Your Resume & GitHub Before Session 1', 'STUDENT',
      'Make the most of your mentor’s time by sharing a clean 1-page resume, links to 2 well-documented GitHub repositories with architecture READMEs, '
      'and 3 specific questions ahead of your kickoff session.'),
-    ('IIC Operations: Handling Inactivity & Reassignment Requests', 'ADMIN',
-     'When a mentorship crosses 14 days without a confirmed session or a fortnightly update becomes overdue, Sangam raises an advisory alert. '
-     'Review the pair’s written feedback before reaching out or initiating a reassignment back to the matching queue.'),
+    ('IIC Operations: Approvals, Alerts, Insights & Exports', 'ADMIN',
+     'IIC administrators verify student academic records, approve alumni mentors, review mentorship requests with advisory AI priority and Confluence mentor suggestions, and give final match approval. '
+     'When an active mentorship crosses 14 days without a confirmed meeting or misses fortnightly mentor progress feedback, Sangam raises an alert in Monitoring & Alerts. IIC can also export pair-level metrics to CSV and inspect the Audit Log; conversation content is never stored or exported.'),
 ]
 
 
