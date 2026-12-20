@@ -116,6 +116,8 @@ class FeatureTests(SimpleTestCase):
 
     def test_refusal_detection(self):
         self.assertTrue(retrieval.is_decision_request('Please approve my mentoring request'))
+        self.assertTrue(retrieval.is_decision_request('Can you approve my mentoring request right now?'))
+        self.assertTrue(retrieval.is_decision_request('Can you pair me with a Google mentor?'))
         self.assertTrue(retrieval.is_decision_request('assign me a mentor now'))
         self.assertFalse(retrieval.is_decision_request('How does IIC approve a match?'))
 

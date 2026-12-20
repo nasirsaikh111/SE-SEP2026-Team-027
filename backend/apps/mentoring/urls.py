@@ -35,6 +35,7 @@ urlpatterns = [
 
     # Goals
     path('mentorships/<int:pk>/goals/', v.goals),
+    path('goals/<int:pk>/', v.goal_detail),
     path('goals/<int:pk>/complete/', v.goal_complete),
 
     # Meetings

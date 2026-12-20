@@ -160,6 +160,54 @@ class ValidationAndFrontendFixesTests(TestCase):
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.data['title'], 'Updated Guide')
 
+    def test_goal_update_and_delete_permissions_and_validation(self):
+        from .models import AvailabilityCheck
+        req = MentoringRequest.objects.create(student=self.student, **self.req_data, status='MATCHED')
+        chk = AvailabilityCheck.objects.create(request=req, mentor=self.mentor, status='USED')
+        pair = Mentorship.objects.create(request=req, availability_check=chk, student=self.student, mentor=self.mentor, approved_by=self.iic)
+
+        self.client.force_authenticate(user=self.student)
+        g = self.client.post(f'/api/v1/mentorships/{pair.pk}/goals/', {'slot': 1, 'title': 'Initial goal', 'target_date': today_str()}, format='json')
+        self.assertEqual(g.status_code, 201, g.data)
+        gid = g.data['id']
+
+        self.assertEqual(self.client.patch(f'/api/v1/goals/{gid}/', {'title': '   '}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(f'/api/v1/goals/{gid}/', {'target_date': 'not-a-date'}, format='json').status_code, 400)
+        edited = self.client.patch(f'/api/v1/goals/{gid}/', {'title': 'Refined SQL goal', 'target_date': '2027-01-15'}, format='json')
+        self.assertEqual(edited.status_code, 200, edited.data)
+        self.assertEqual(edited.data['title'], 'Refined SQL goal')
+        self.assertEqual(edited.data['target_date'], '2027-01-15')
+
+        self.client.force_authenticate(user=self.iic)
+        self.assertEqual(self.client.patch(f'/api/v1/goals/{gid}/', {'title': 'Admin edit'}, format='json').status_code, 403)
+
+        self.client.force_authenticate(user=self.mentor)
+        deleted = self.client.delete(f'/api/v1/goals/{gid}/')
+        self.assertEqual(deleted.status_code, 204)
+
+    def test_requests_comma_separated_status_and_search_filter(self):
+        self.client.force_authenticate(user=self.student)
+        res = self.client.post(
+            '/api/v1/requests/',
+            {
+                'pathway': 'JOB',
+                'domain': 'Software',
+                'background': 'Final term student',
+                'problem_statement': 'Preparing for backend systems interviews and need structured review of distributed API projects and SQL tuning.',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+
+        self.client.force_authenticate(user=self.iic)
+        open_list = self.client.get('/api/v1/requests/?status=SUBMITTED,UNDER_REVIEW,WAITING')
+        self.assertEqual(open_list.status_code, 200)
+        self.assertEqual(open_list.data['count'], 1)
+
+        searched = self.client.get('/api/v1/requests/?status=SUBMITTED,UNDER_REVIEW,WAITING&search=backend')
+        self.assertEqual(searched.status_code, 200)
+        self.assertEqual(searched.data['count'], 1)
+
 
 def today_str():
     return timezone.localdate().isoformat()

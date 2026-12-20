@@ -4,7 +4,7 @@ import { CalendarCheck2, CalendarPlus, Check, ExternalLink, Link2, Mail, PenLine
 import { fieldErrors } from '../lib/api'
 import { CLOSURE, MEETING_FORMAT, OUTCOME, PATHWAY, browserTimeZone, formatDate, formatDateTime, todayISO } from '../lib/format'
 import { useFeedback, useGoals, useOutcomes, useWorkspaceActions, type ScheduleInput } from '../lib/queries'
-import type { CalendarState, FeedbackKind, Meeting, MeetingFormat, Mentorship, OutcomeKind } from '../lib/types'
+import type { CalendarState, FeedbackKind, Goal, Meeting, MeetingFormat, Mentorship, OutcomeKind } from '../lib/types'
 import { Badge, EmptyState, ErrorAlert, Field, Loading, Modal } from './ui'
 
 export function CalendarBadge({ status }: { status: CalendarState }) {
@@ -225,12 +225,28 @@ export function GoalsPanel({ pairId, editable }: { pairId: number; editable: boo
   const goals = useGoals(pairId)
   const actions = useWorkspaceActions(pairId)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<Goal | null>(null)
   const { register, handleSubmit, reset } = useForm<{ title: string; target_date: string }>()
+  const editForm = useForm<{ title: string; target_date: string }>({
+    values: editing ? { title: editing.title, target_date: editing.target_date } : { title: '', target_date: todayISO() },
+  })
   if (goals.isPending) return <Loading />
   if (goals.isError) return <ErrorAlert error={goals.error} />
   const freeSlot = [1, 2, 3].find((s) => !goals.data.some((g) => g.slot === s))
-  const close = () => { reset(); actions.addGoal.reset(); setAdding(false) }
-  const onSubmit = handleSubmit(async (v) => { if (freeSlot) { await actions.addGoal.mutateAsync({ ...v, slot: freeSlot }); close() } })
+  const closeAdd = () => { reset(); actions.addGoal.reset(); setAdding(false) }
+  const closeEdit = () => { actions.updateGoal.reset(); actions.deleteGoal.reset(); setEditing(null) }
+  const onSubmitAdd = handleSubmit(async (v) => {
+    try {
+      if (freeSlot) { await actions.addGoal.mutateAsync({ ...v, slot: freeSlot }); closeAdd() }
+    } catch { /* surfaced via ErrorAlert */ }
+  })
+  const onSubmitEdit = editForm.handleSubmit(async (v) => {
+    if (!editing) return
+    try {
+      await actions.updateGoal.mutateAsync({ id: editing.id, ...v })
+      closeEdit()
+    } catch { /* surfaced via ErrorAlert */ }
+  })
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-1.5" aria-hidden>
@@ -242,24 +258,46 @@ export function GoalsPanel({ pairId, editable }: { pairId: number; editable: boo
       {goals.data.length === 0 && <p className="text-base-content/60 text-sm">No shared goals yet. Agree up to three, each with a target date.</p>}
       <ul className="flex flex-col gap-2">
         {goals.data.map((g) => (
-          <li key={g.id}>
-            <label className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ${g.completed ? 'bg-primary/8 border-transparent' : 'border-base-300 hover:border-primary/40'}`}>
-              <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={g.completed} disabled={!editable || actions.toggleGoal.isPending}
+          <li key={g.id} className={`flex items-center gap-2 rounded-xl border p-3 transition-colors ${g.completed ? 'bg-primary/8 border-transparent' : 'border-base-300 hover:border-primary/40'}`}>
+            <label className="flex flex-1 cursor-pointer items-center gap-3 min-w-0">
+              <input type="checkbox" className="checkbox checkbox-primary checkbox-sm shrink-0" checked={g.completed} disabled={!editable || actions.toggleGoal.isPending}
                 onChange={(e) => actions.toggleGoal.mutate({ id: g.id, completed: e.target.checked })} aria-label={`Mark "${g.title}" ${g.completed ? 'incomplete' : 'complete'}`} />
               <span className={`flex-1 ${g.completed ? 'text-base-content/55 line-through' : 'font-medium'}`}>{g.title}</span>
               <span className="text-base-content/50 text-xs whitespace-nowrap">by {formatDate(g.target_date)}</span>
             </label>
+            {editable && (
+              <button type="button" className="btn btn-ghost btn-xs btn-square shrink-0 text-base-content/60 hover:text-primary" onClick={() => setEditing(g)} aria-label={`Edit "${g.title}"`}>
+                <PenLine size={14} />
+              </button>
+            )}
           </li>
         ))}
       </ul>
       {editable && freeSlot && <button className="btn btn-ghost btn-sm self-start" onClick={() => setAdding(true)}><Plus size={15} />Add a goal</button>}
       <ErrorAlert error={actions.toggleGoal.error} />
-      <Modal open={adding} onClose={close} title="Add a shared goal" size="sm" subtitle={`${3 - goals.data.length} of 3 goal slots left.`}>
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
+      <Modal open={adding} onClose={closeAdd} title="Add a shared goal" size="sm" subtitle={`${3 - goals.data.length} of 3 goal slots left.`}>
+        <form onSubmit={onSubmitAdd} className="flex flex-col gap-3">
           <Field label="Goal"><input className="input w-full" maxLength={250} placeholder="Finish two portfolio projects" {...register('title', { required: true })} /></Field>
           <Field label="Target date"><input type="date" min={todayISO()} className="input w-full" {...register('target_date', { required: true })} /></Field>
           <ErrorAlert error={actions.addGoal.error} />
-          <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={close}>Cancel</button><button className="btn btn-primary" disabled={actions.addGoal.isPending}>Add goal</button></div>
+          <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={closeAdd}>Cancel</button><button className="btn btn-primary" disabled={actions.addGoal.isPending}>Add goal</button></div>
+        </form>
+      </Modal>
+      <Modal open={!!editing} onClose={closeEdit} title="Edit shared goal" size="sm" subtitle={editing ? `Goal slot ${editing.slot} of 3.` : undefined}>
+        <form onSubmit={onSubmitEdit} className="flex flex-col gap-3">
+          <Field label="Goal"><input className="input w-full" maxLength={250} {...editForm.register('title', { required: true })} /></Field>
+          <Field label="Target date"><input type="date" className="input w-full" {...editForm.register('target_date', { required: true })} /></Field>
+          <ErrorAlert error={actions.updateGoal.error ?? actions.deleteGoal.error} />
+          <div className="flex items-center gap-2">
+            {editing && (
+              <button type="button" className="btn btn-ghost btn-sm text-error mr-auto" disabled={actions.deleteGoal.isPending}
+                onClick={async () => { try { await actions.deleteGoal.mutateAsync(editing.id); closeEdit() } catch { /* surfaced via ErrorAlert */ } }}>
+                Delete
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost" onClick={closeEdit}>Cancel</button>
+            <button className="btn btn-primary" disabled={actions.updateGoal.isPending}>Save goal</button>
+          </div>
         </form>
       </Modal>
     </div>

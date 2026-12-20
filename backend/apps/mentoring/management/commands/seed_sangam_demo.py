@@ -160,6 +160,10 @@ STUDENTS = [
     ('gaurav@ds.study.iitm.ac.in', 'Gaurav', 'Malhotra', '21f101021', 'DEGREE', '8.12', ['Java', 'MAD-I', 'MAD-II', 'SE'], 'APPROVED'),
     ('pallavi@ds.study.iitm.ac.in', 'Pallavi', 'Joshi', '21f101089', 'DEGREE', '8.79', ['Stats-II', 'BA', 'BDM', 'MLF'], 'APPROVED'),
     ('vignesh@ds.study.iitm.ac.in', 'Vigneshwaran', 'Sundaram', '21f101140', 'DEGREE', '8.88', ['MLF', 'MLT', 'DL', 'System Commands'], 'APPROVED'),
+    ('mehak@ds.study.iitm.ac.in', 'Mehak', 'Kapoor', '22f101195', 'DEGREE', '8.64', ['MLF', 'MLT', 'Algorithms', 'Linear Algebra'], 'APPROVED'),
+    ('deepak@ds.study.iitm.ac.in', 'Deepak', 'Verma', '22f101230', 'DEGREE', '8.22', ['Business Analytics', 'Stats-II', 'BDM', 'SQL'], 'APPROVED'),
+    ('nikhita@ds.study.iitm.ac.in', 'Nikhita', 'Rao', '22f101288', 'DEGREE', '8.71', ['Product Thinking', 'BDM', 'MAD-II', 'SQL'], 'APPROVED'),
+    ('prateek@ds.study.iitm.ac.in', 'Prateek', 'Bansal', '21f101315', 'DEGREE', '8.48', ['MLF', 'MLT', 'Deep Learning', 'Python'], 'APPROVED'),
     # Pending & Rejected students
     ('diya@ds.study.iitm.ac.in', 'Diya', 'Sengupta', '23f100215', 'DEGREE', '8.54', ['Python', 'PDSA', 'DBMS', 'MAD-I'], 'PENDING'),
     ('arnav@ds.study.iitm.ac.in', 'Arnav', 'Kapoor', '23f100442', 'DEGREE', '7.76', ['Maths-II', 'Stats-II', 'MLF'], 'PENDING'),
@@ -168,27 +172,45 @@ STUDENTS = [
 ]
 
 KNOWLEDGE_ARTICLES = [
+    ('Student Registration & Academic Approval', 'ALL',
+     'Students register with their IITM email address (@ds.study.iitm.ac.in), roll number, program level (Degree or Diploma), completed courses, and optional CGPA. '
+     'An IIC administrator reviews and approves academic records before a student can submit mentoring requests; Degree-level approved students are eligible to request a mentor. '
+     'Once approved, academic records are locked; if rejected, students can edit their profile with the feedback shown and resubmit for review.'),
     ('How Mentor Matching Works at Sangam', 'ALL',
-     'Submit one mentoring request describing your career pathway, domain, academic background, and a specific dilemma of at least 80 characters. '
-     'IIC verifies your request, runs advisory skill matching, and sends a 7-day availability check to a suitable verified alumnus before creating any pairing. '
-     'You may indicate a preferred mentor from Discover Mentors, while IIC confirms final capacity and approval.'),
+     'Sangam follows a strict one-to-one mentorship model: each student can have at most one open mentoring request and one active mentorship at a time, and each mentor can guide one active mentee at a time. '
+     'Submit a mentoring request describing your pathway (Job, Higher Studies, Venture, or Unsure), domain, background, and a specific problem statement of at least 80 characters. '
+     'You may optionally nominate a preferred mentor from Discover Mentors, but preferences never bypass IIC review. IIC uses advisory skill matching, sends a 7-day availability check to a verified available mentor, and creates the pairing only after mentor confirmation and final IIC approval.'),
+    ('Shared Goals: Adding, Editing & Completing', 'ALL',
+     'Each active mentorship supports up to three shared goals (slots 1 to 3), each with a title and target date. '
+     'In Meetings & Goals (for students) or Mentorship Workspace (for mentors), either participant can add a goal, check/uncheck a goal to mark it complete, edit a goal title or target date using the pencil edit button, or delete a goal to free up a slot.'),
+    ('Meetings, Confirmation & Google Calendar', 'ALL',
+     'Either the student or mentor can log past meetings with a date, duration (1 to 720 minutes), format (Video, In person, Phone, Text), and outcome (Held, Cancelled, No show). '
+     'Meetings logged by students require mentor confirmation; meetings logged or scheduled by mentors are confirmed automatically. '
+     'Mentors can also schedule, reschedule, or cancel upcoming sessions and connect Google Calendar under Calendar & Meetings to send invites and Google Meet links. Conversation content is never recorded.'),
+    ('Withdrawing Requests & Changing Mentors', 'ALL',
+     'Students can withdraw an open mentoring request (Submitted, Under review, or Waiting) at any time from My Requests, which automatically expires any pending availability checks. '
+     'If an active mentorship is not a good fit, submit feedback under Meetings & Goals / My Mentorship choosing "Ask for a different mentor"; IIC reviews the request and can reassign or close the mentorship so you can be matched again.'),
+    ('Career Outcomes & Private Feedback', 'ALL',
+     'Students record milestone outcomes achieved during mentorship — such as Interview cleared, Internship secured, Job offer, Admission, Venture milestone, or Other — along with the date achieved and a brief note. '
+     'Both students and mentors can submit confidential written feedback to IIC (General, Fortnightly progress update, Ask for a different mentor, or Closing feedback). Sangam does not use star ratings.'),
     ('Privacy & Session Logging Policy', 'ALL',
-     'Sangam is built around strict confidentiality: conversation transcripts, private messages, and Ask Sangam chatbot queries are NEVER persisted in logs or analytics. '
+     'Sangam is built around strict confidentiality: conversation transcripts, private messages, and Ask Sangam queries are NEVER saved in databases, logs, or analytics, and personal details (emails, phones, roll numbers) are stripped before any AI call. '
      'The workspace records only structured milestones — session dates, durations, completion status, shared goals, and career outcomes. '
-     'Student and mentor contact emails are revealed to each other only after formal IIC match approval.'),
+     'Student and mentor email addresses are revealed to each other only after formal IIC match approval.'),
     ('Pathway Compass: Job Placement vs Higher Studies', 'STUDENT',
      'Deciding between full-time roles and graduate school depends on your Degree-level coursework progress, project depth, financial timeline, and research inclination. '
      'For MS abroad (US/Germany), plan SOPs, LORs, and GRE/IELTS at least 6 months ahead of winter deadlines. '
      'For Data & Software roles, prioritize 2 end-to-end deployed projects, SQL/DSA fluency, and mock interviews.'),
-    ('Mentor Handbook: Structuring a 6-Week Cohort', 'MENTOR',
-     'Effective volunteer mentoring thrives on clear boundaries. Agree on 2–3 concrete goals in your first call (e.g., portfolio audit, system design drills, or SOP review), '
-     'meet fortnightly for 45–60 minutes, confirm attendance in the workspace, and send brief fortnightly progress notes to IIC.'),
+    ('Mentor Handbook: Verification, Availability & 6-Week Cohorts', 'MENTOR',
+     'Alumni mentors are invited and verified by IIC against alumni records before appearing in Discover Mentors or receiving availability checks. '
+     'You can toggle your availability off anytime in your profile when busy, and confirm or decline incoming availability requests within 7 days (mentee contact details remain hidden until final IIC approval). '
+     'During an active mentorship, agree on up to 3 concrete goals, meet fortnightly for 45–60 minutes, confirm student-logged meetings, optionally draft AI session summaries (nothing is stored unless you confirm), and send fortnightly progress feedback to IIC.'),
     ('Preparing Your Resume & GitHub Before Session 1', 'STUDENT',
      'Make the most of your mentor’s time by sharing a clean 1-page resume, links to 2 well-documented GitHub repositories with architecture READMEs, '
      'and 3 specific questions ahead of your kickoff session.'),
-    ('IIC Operations: Handling Inactivity & Reassignment Requests', 'ADMIN',
-     'When a mentorship crosses 14 days without a confirmed session or a fortnightly update becomes overdue, Sangam raises an advisory alert. '
-     'Review the pair’s written feedback before reaching out or initiating a reassignment back to the matching queue.'),
+    ('IIC Operations: Approvals, Alerts, Insights & Exports', 'ADMIN',
+     'IIC administrators verify student academic records, approve alumni mentors, review mentorship requests with advisory AI priority and Confluence mentor suggestions, and give final match approval. '
+     'When an active mentorship crosses 14 days without a confirmed meeting or misses fortnightly mentor progress feedback, Sangam raises an alert in Monitoring & Alerts. IIC can also export pair-level metrics to CSV and inspect the Audit Log; conversation content is never stored or exported.'),
 ]
 
 
@@ -520,13 +542,23 @@ class Command(BaseCommand):
                 False
             ),
             (
-                'tushar@ds.study.iitm.ac.in', 'pranav.t@alumni.example.org', 'VENTURE', 'Product', 22,
+                'tushar@ds.study.iitm.ac.in', 'pranav.t@alumni.example.org', 'VENTURE', 'Product', 10,
                 'Building a hyperlocal campus skill-exchange MVP with three classmates and looking for guidance on user discovery and pricing.',
-                [('Interview 15 target student users before writing code', True, 9),
+                [('Interview 15 target student users before writing code', True, 5),
                  ('Ship narrow MVP landing workflow & measure retention', False, None)],
-                [19, 7],
-                None,
+                [8, 2],
+                (Outcome.Kind.VENTURE, 1, 'Onboarded 40 active beta users across IITM BS study groups'),
                 'Great early customer conversations; narrowing MVP scope to avoid overbuilding.',
+                False
+            ),
+            (
+                'vignesh@ds.study.iitm.ac.in', 'nikhil.c@alumni.example.org', 'JOB', 'Software', 5,
+                'Looking for practical SRE mentoring on Kubernetes cluster observability, Terraform state isolation, and CI pipelines.',
+                [('Provision reproducible staging cluster with Terraform', False, None),
+                 ('Instrument Prometheus & Grafana latency dashboards', False, None)],
+                [3],
+                None,
+                'Kickoff session aligned infrastructure goals and weekly lab deliverables.',
                 False
             ),
             (
@@ -590,6 +622,13 @@ class Command(BaseCommand):
                     kind=Feedback.Kind.PROGRESS, text=fb_note
                 )
                 set_created_at(Feedback, fb.pk, make_dt(today - timedelta(days=5)))
+                if s_email == 'hemant@ds.study.iitm.ac.in':
+                    fb_mn = Feedback.objects.create(
+                        mentorship=pair, author=mn,
+                        kind=Feedback.Kind.PROGRESS,
+                        text='Strong progress on ML pipeline refactoring and unit tests; moving into mock interview preparation next.'
+                    )
+                    set_created_at(Feedback, fb_mn.pk, make_dt(today - timedelta(days=4)))
 
             if outcome_info:
                 o_kind, o_ago, o_note = outcome_info
@@ -616,12 +655,18 @@ class Command(BaseCommand):
         # ------------------------------------------------------------------
         # 6. Open Pipeline: Confirmed (awaiting IIC approval), Pending Mentor, Declined/Waiting, Submitted/Under Review, Withdrawn
         # ------------------------------------------------------------------
-        # A) 2 Confirmed Availability Checks ready for IIC approval
+        # A) 5 Confirmed Availability Checks ready for IIC approval
         for s_email, m_email, pathway, domain, days_ago, problem in [
             ('rahul@ds.study.iitm.ac.in', 'rohan.s@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 5,
              'I need assistance refining my Statement of Purpose (SOP), shortlisting TU9 universities in Germany, and checking DAAD scholarship deadlines before December 20.'),
             ('pooja@ds.study.iitm.ac.in', 'tanvi.g@alumni.example.org', 'JOB', 'Product', 4,
              'Preparing for Associate Product Manager interviews in January and need structured feedback on product sense cases and metric prioritization.'),
+            ('keerthana@ds.study.iitm.ac.in', 'siddharth.p@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 4,
+             'Planning US & European Ph.D. and MS-by-research applications in ML and need feedback on faculty outreach emails and research statement framing.'),
+            ('gaurav@ds.study.iitm.ac.in', 'shreya.k@alumni.example.org', 'JOB', 'Product', 3,
+             'Looking to pivot from backend engineering into B2B SaaS product roles and need guidance on UX case studies and product teardowns.'),
+            ('sneha@ds.study.iitm.ac.in', 'karthik.v@alumni.example.org', 'HIGHER_STUDIES', 'Data & ML', 2,
+             'Seeking guidance on framing my deep learning capstone into a production ML benchmark or workshop paper for AI research fellowships.'),
         ]:
             st = students_dict[s_email]
             mn = mentors_dict[m_email]
@@ -635,7 +680,7 @@ class Command(BaseCommand):
             chk = AvailabilityCheck.objects.create(
                 request=req, mentor=mn, status='CONFIRMED',
                 sent_at=sub_dt + timedelta(days=1),
-                expires_at=timezone.now() + timedelta(days=5),
+                expires_at=timezone.now() + timedelta(days=30),
                 responded_at=sub_dt + timedelta(days=2),
             )
             assess_request_priority(req)
@@ -644,12 +689,18 @@ class Command(BaseCommand):
                 message=f'{mn.get_full_name()} confirmed availability for request #{req.pk} ({domain}). Ready for final IIC approval.'
             )
 
-        # B) 2 Pending Availability Checks (waiting on mentor response)
+        # B) 5 Pending Availability Checks (waiting on mentor response)
         for s_email, m_email, pathway, domain, days_ago, problem in [
             ('aditya@ds.study.iitm.ac.in', 'neha.s@alumni.example.org', 'JOB', 'Analytics', 3,
              'Looking to transition from my summer analytics internship prep into full-time Business Analyst interviews using SQL case frameworks and dashboards.'),
             ('rishabh@ds.study.iitm.ac.in', 'vikram.r@alumni.example.org', 'JOB', 'Software', 2,
              'Seeking guidance on writing concurrent backend services in Go and cracking problem-solving rounds for product engineering teams.'),
+            ('pallavi@ds.study.iitm.ac.in', 'ishita.a@alumni.example.org', 'JOB', 'Analytics', 2,
+             'Transitioning into quantitative financial risk analytics and need structured mock guidance on time-series modelling and credit risk cases.'),
+            ('mehak@ds.study.iitm.ac.in', 'divya.r@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1,
+             'Preparing for GATE CS and DA alongside final-year IITM BS courses and looking for a realistic weekly revision and mock-test plan.'),
+            ('deepak@ds.study.iitm.ac.in', 'gayatri.n@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1,
+             'Planning management analytics and IIM MBA applications next cycle; seeking feedback on profile storytelling and case-interview readiness.'),
         ]:
             st = students_dict[s_email]
             mn = mentors_dict[m_email]
@@ -663,7 +714,7 @@ class Command(BaseCommand):
             AvailabilityCheck.objects.create(
                 request=req, mentor=mn, status='PENDING',
                 sent_at=sub_dt + timedelta(days=1),
-                expires_at=timezone.now() + timedelta(days=6),
+                expires_at=timezone.now() + timedelta(days=30),
             )
             assess_request_priority(req)
             Notification.objects.create(
@@ -697,16 +748,18 @@ class Command(BaseCommand):
             )
             assess_request_priority(req)
 
-        # D) 4 Fresh Requests awaiting IIC review (SUBMITTED / UNDER_REVIEW)
+        # D) 5 Fresh Requests awaiting IIC review (SUBMITTED / UNDER_REVIEW)
         for s_email, pref_email, pathway, domain, days_ago, status, problem in [
             ('abhishek@ds.study.iitm.ac.in', 'rohan.s@alumni.example.org', 'HIGHER_STUDIES', 'Higher Studies', 1, 'SUBMITTED',
              'Urgent SOP and university shortlisting review needed before my December 15 graduate application deadline in Germany and Switzerland.'),
-            ('sneha@ds.study.iitm.ac.in', 'ananya.m@alumni.example.org', 'HIGHER_STUDIES', 'Data & ML', 2, 'UNDER_REVIEW',
-             'Seeking guidance on framing my deep learning capstone into a workshop paper and applying for pre-doctoral AI research fellowships.'),
             ('kiran@ds.study.iitm.ac.in', 'nikhil.c@alumni.example.org', 'JOB', 'Software', 1, 'SUBMITTED',
              'Want guidance on containerizing backend APIs, learning CI/CD workflows, and preparing for junior software / DevOps roles.'),
             ('riya@ds.study.iitm.ac.in', 'neha.s@alumni.example.org', 'JOB', 'Analytics', 0, 'SUBMITTED',
              'Need help structuring case studies from Business Analytics and SQL coursework to stand out in upcoming analyst hiring drives.'),
+            ('nikhita@ds.study.iitm.ac.in', 'tanvi.g@alumni.example.org', 'JOB', 'Product', 1, 'SUBMITTED',
+             'Preparing for product analyst and APM roles and would appreciate structured feedback on user-funnel teardowns and PRD writing.'),
+            ('prateek@ds.study.iitm.ac.in', 'karthik.v@alumni.example.org', 'JOB', 'Data & ML', 0, 'UNDER_REVIEW',
+             'Looking for mentorship on packaging my Scikit-learn and FastAPI ML models with automated tests, monitoring, and model cards.'),
         ]:
             st = students_dict[s_email]
             pref = mentors_dict.get(pref_email)

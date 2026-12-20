@@ -55,7 +55,18 @@ def requests(request):
         elif queue == 'waiting':
             qs = qs.filter(status='WAITING')
         elif request.query_params.get('status'):
-            qs = qs.filter(status=request.query_params['status'].upper())
+            statuses = [s.strip().upper() for s in request.query_params['status'].split(',') if s.strip()]
+            if statuses:
+                qs = qs.filter(status__in=statuses)
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(domain__icontains=search)
+                | Q(problem_statement__icontains=search)
+                | Q(student__first_name__icontains=search)
+                | Q(student__last_name__icontains=search)
+                | Q(student__email__icontains=search)
+            )
         data = RequestSerializer(qs.order_by('-submitted_at')[:200], many=True, context={'request': request}).data
         return Response({'count': len(data), 'next': None, 'previous': None, 'results': data})
     require_student(request.user)
@@ -156,11 +167,17 @@ def goals(request,pk):
     pair=pair_for_user(pk,request.user,only_active=request.method=='POST')
     if request.method=='GET':return Response(GoalSerializer(pair.goals.order_by('slot'),many=True).data)
     if request.user.pk not in (pair.student_id,pair.mentor_id):raise PermissionDenied('Pair participant only.')
-    s=GoalSerializer(data=request.data);s.is_valid(raise_exception=True)
+    data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
     with transaction.atomic():
         Mentorship.objects.select_for_update().get(pk=pair.pk)
         if pair.goals.count()>=3:raise ValidationError('Maximum three shared goals.')
-        if pair.goals.filter(slot=s.validated_data['slot']).exists():raise ValidationError('Goal slot already used.')
+        used_slots = set(pair.goals.values_list('slot', flat=True))
+        if data.get('slot') in (None, ''):
+            free = next((n for n in (1, 2, 3) if n not in used_slots), None)
+            if free is not None:
+                data['slot'] = free
+        s=GoalSerializer(data=data);s.is_valid(raise_exception=True)
+        if s.validated_data['slot'] in used_slots:raise ValidationError('Goal slot already used.')
         obj=s.save(mentorship=pair,completed=False)
     return Response(GoalSerializer(obj).data,status=201)
 
@@ -173,6 +190,48 @@ def goal_complete(request,pk):
     value=request.data.get('completed')
     if not isinstance(value,bool):raise ValidationError('completed must be boolean.')
     goal.completed=value;goal.completed_at=timezone.now() if value else None;goal.save(update_fields=['completed','completed_at'])
+    return Response(GoalSerializer(goal).data)
+
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def goal_detail(request, pk):
+    goal = get_object_or_404(Goal, pk=pk)
+    pair_for_user(goal.mentorship_id, request.user, only_active=True)
+    if request.user.pk not in (goal.mentorship.student_id, goal.mentorship.mentor_id):
+        raise PermissionDenied('Pair participant only.')
+    if request.method == 'DELETE':
+        slot = goal.slot
+        mentorship = goal.mentorship
+        goal.delete()
+        log(request.user, 'GOAL_DELETED', mentorship, {'slot': slot})
+        return Response(status=204)
+
+    update_fields = []
+    if 'title' in request.data:
+        title = request.data.get('title')
+        if not isinstance(title, str) or not title.strip():
+            raise ValidationError({'title': 'Goal title is required.'})
+        if len(title.strip()) > 250:
+            raise ValidationError({'title': 'Goal title must be at most 250 characters.'})
+        goal.title = title.strip()
+        update_fields.append('title')
+    if 'target_date' in request.data:
+        raw_date = request.data.get('target_date')
+        try:
+            goal.target_date = date.fromisoformat(str(raw_date).strip())
+        except ValueError:
+            raise ValidationError({'target_date': 'Enter a valid target date in YYYY-MM-DD format.'})
+        update_fields.append('target_date')
+    if 'completed' in request.data:
+        value = request.data.get('completed')
+        if not isinstance(value, bool):
+            raise ValidationError({'completed': 'completed must be boolean.'})
+        goal.completed = value
+        goal.completed_at = timezone.now() if value else None
+        update_fields.extend(['completed', 'completed_at'])
+    if update_fields:
+        goal.save(update_fields=update_fields)
+        log(request.user, 'GOAL_UPDATED', goal.mentorship, {'slot': goal.slot})
     return Response(GoalSerializer(goal).data)
 
 @api_view(['GET','POST'])
